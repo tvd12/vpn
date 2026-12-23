@@ -17,7 +17,46 @@
 package org.youngmonkeys.vpn.repo;
 
 import com.tvd12.ezydata.database.EzyDatabaseRepository;
+import com.tvd12.ezyfox.database.annotation.EzyQuery;
+import com.tvd12.ezyfox.util.Next;
+import org.youngmonkeys.ezyplatform.result.UpdatedAtValueResult;
 import org.youngmonkeys.vpn.entity.VpnDevice;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.youngmonkeys.vpn.constant.VpnTableNames.TABLE_NAME_DEVICE;
+
 public interface VpnDeviceRepository
-    extends EzyDatabaseRepository<Long, VpnDevice> {}
+    extends EzyDatabaseRepository<Long, VpnDevice> {
+
+    @EzyQuery(
+        "SELECT DISTINCT e FROM VpnDevice e " +
+            "INNER JOIN DataIndex k ON k.dataId = e.id " +
+            "WHERE k.dataType = '" + TABLE_NAME_DEVICE + "' " +
+            "AND k.keyword LIKE CONCAT(?0, '%') " +
+            "ORDER BY e.id DESC"
+    )
+    List<VpnDevice> findByKeywordPrefix(
+        String keywordPrefix,
+        Next next
+    );
+
+    @EzyQuery(
+        "SELECT e FROM VpnDevice e " +
+            "WHERE e.updatedAt > ?0 " +
+            "OR (e.updatedAt = ?0 AND e.id > ?1) " +
+            "ORDER BY e.updatedAt ASC, e.id ASC"
+    )
+    List<VpnDevice> findVpnDevicesByUpdatedAtAndIdPaginationAsc(
+        LocalDateTime updatedAtInclusive,
+        long idExclusive,
+        Next next
+    );
+
+    @EzyQuery(
+        "SELECT e.updatedAt FROM VpnDevice e " +
+            "ORDER BY e.updatedAt ASC"
+    )
+    UpdatedAtValueResult findFirstUpdatedAt();
+}

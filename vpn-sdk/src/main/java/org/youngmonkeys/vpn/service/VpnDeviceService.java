@@ -16,6 +16,7 @@
 
 package org.youngmonkeys.vpn.service;
 
+import com.tvd12.ezyfox.util.Next;
 import org.youngmonkeys.ezyplatform.exception.ResourceNotFoundException;
 import org.youngmonkeys.vpn.converter.VpnEntityToModelConverter;
 import org.youngmonkeys.vpn.converter.VpnModelToEntityConverter;
@@ -26,9 +27,13 @@ import org.youngmonkeys.vpn.repo.VpnDeviceRepository;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import static com.tvd12.ezyfox.io.EzyLists.newArrayList;
+import static org.youngmonkeys.vpn.util.VpnKeywords.toKeywordPrefix;
 
 public class VpnDeviceService {
 
@@ -110,5 +115,22 @@ public class VpnDeviceService {
             throw new ResourceNotFoundException("device");
         }
         return entity;
+    }
+
+    public List<VpnDeviceModel> getDevicesByKeywordPrefix(
+        String keywordPrefix,
+        int limit
+    ) {
+        String keyword = toKeywordPrefix(keywordPrefix);
+        if (keyword == null) {
+            return Collections.emptyList();
+        }
+        return newArrayList(
+            deviceRepository.findByKeywordPrefix(
+                keyword,
+                Next.limit(limit)
+            ),
+            entityToModelConverter::toModel
+        );
     }
 }

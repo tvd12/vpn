@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS `vpn_access_rules` (
     `created_at` datetime NOT NULL,
     `updated_at` datetime NOT NULL,
     PRIMARY KEY (`id`),
-    INDEX `index_network_id_status_priority` (`network_id`, `status`, `priority`)
+    INDEX `index_network_id_status_priority_id` (`network_id`, `status`, `priority`, `id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE IF NOT EXISTS `vpn_enrollment_keys` (

@@ -1,0 +1,56 @@
+/*
+ * Copyright 2026 youngmonkeys.org
+ * 
+ * Licensed under the ezyplatform, Version 1.0.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *     https://youngmonkeys.org/licenses/ezyplatform-1.0.0.txt
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+*/
+
+package org.youngmonkeys.vpn.service;
+
+import org.youngmonkeys.vpn.converter.VpnEntityToModelConverter;
+import org.youngmonkeys.vpn.entity.VpnAccessRule;
+import org.youngmonkeys.vpn.model.VpnAccessRuleModel;
+import org.youngmonkeys.vpn.pagination.VpnAccessRuleFilter;
+import org.youngmonkeys.vpn.pagination.VpnAccessRulePaginationParameter;
+import org.youngmonkeys.vpn.pagination.VpnAccessRulePaginationParameterConverter;
+import org.youngmonkeys.vpn.pagination.IdDescVpnAccessRulePaginationParameter;
+import org.youngmonkeys.vpn.repo.PaginationVpnAccessRuleRepository;
+import org.youngmonkeys.ezyplatform.service.CommonPaginationService;
+
+public class PaginationVpnAccessRuleService extends CommonPaginationService<
+    VpnAccessRuleModel,
+    VpnAccessRuleFilter,
+    VpnAccessRulePaginationParameter,
+    Long,
+    VpnAccessRule> {
+
+    private final VpnEntityToModelConverter entityToModelConverter;
+
+    public PaginationVpnAccessRuleService(
+        PaginationVpnAccessRuleRepository repository,
+        VpnEntityToModelConverter entityToModelConverter,
+        VpnAccessRulePaginationParameterConverter paginationParameterConverter
+    ) {
+        super(repository, paginationParameterConverter);
+        this.entityToModelConverter = entityToModelConverter;
+    }
+
+    @Override
+    protected VpnAccessRuleModel convertEntity(VpnAccessRule entity) {
+        return entityToModelConverter.toModel(entity);
+    }
+
+    @Override
+    protected VpnAccessRulePaginationParameter defaultPaginationParameter() {
+        return new IdDescVpnAccessRulePaginationParameter();
+    }
+}

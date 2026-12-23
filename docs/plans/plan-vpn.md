@@ -1,6 +1,6 @@
 # Plan: VPN mesh (2 máy thông nhau qua WireGuard, EzyPlatform điều phối)
 
-Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1 xong phần code (6 bảng và các lớp dữ liệu), chưa build/test. Tiếp theo là bước 2 (pagination và index appender). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
+Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1 và 2 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender cho thiết bị), chưa build/test. Tiếp theo là bước 3 (màn admin). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
 
 ## 1. Bối cảnh
 
@@ -106,7 +106,7 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
   - Index: (`network_id`, `status`, `id`), (`owner_type`, `owner_id`, `status`, `id`).
 - `vpn_device_endpoints`: `id`, `device_id`, `endpoint_type`, `address` (varchar 100), `port`, `status`, `created_at`, `updated_at`. UNIQUE (`device_id`, `endpoint_type`, `address`, `port`).
 - `vpn_device_tokens`: `id`, `device_id`, `token_hash`, `status`, `expired_at`, `last_used_at`, `created_at`, `updated_at`. UNIQUE (`token_hash`), index (`device_id`, `status`).
-- `vpn_access_rules`: `id`, `network_id`, `source_type`, `source_value`, `destination_type`, `destination_value`, `ports` (varchar, `*` hoặc `22,443`), `priority`, `status`, `created_at`, `updated_at`. Index (`network_id`, `status`, `priority`).
+- `vpn_access_rules`: `id`, `network_id`, `source_type`, `source_value`, `destination_type`, `destination_value`, `ports` (varchar, `*` hoặc `22,443`), `priority`, `status`, `created_at`, `updated_at`. Index (`network_id`, `status`, `priority`, `id`).
 - `vpn_enrollment_keys`: `id`, `network_id`, `name`, `key_hash`, `key_prefix` (để hiển thị), `usage_type` (`ONE_TIME`/`REUSABLE`, enum `VpnEnrollmentKeyUsageType`), `tags`, `used_count`, `expired_at`, `status`, `created_at`, `updated_at`. UNIQUE (`key_hash`).
 - Cột `peer_version` trên `vpn_networks`: tăng mỗi khi thiết bị, endpoint hoặc luật thay đổi, để agent long-poll biết có gì mới.
 
@@ -214,3 +214,23 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 - Chủ sở hữu thiết bị theo quy tắc chung (như ezyiot): `owner_type` (varchar 120, tên bảng, ví dụ bảng admin) + `owner_id`, không dùng `owner_admin_id`. Nhờ vậy giai đoạn 2 thêm thiết bị của user mà không phải sửa bảng. `ownerType`/`ownerId` không có trong Save model, nên service đăng ký ở bước 6 phải tự set.
 - File SQL tên là `scripts.sql` (user yêu cầu), không phải `vpn.sql`.
 - Bước sau cần thêm query theo index: thiết bị theo (`network_id`, `status`), token theo `token_hash`, luật theo (`network_id`, `status`, `priority`).
+
+### Bước 2 (2026-12-23): xong phần code, chưa build/test
+
+- Phân trang sinh bằng `gen_pagination.py` (`--id-orders both`) cho `VpnDevice`, `VpnAccessRule`, `VpnEnrollmentKey`: filter, sort order, parameter, converter, repository và service ở SDK và admin, cùng `AdminPagination*ServiceIT`. Không có web plugin nên không sinh phần web. `VpnNetwork` không phân trang, vì giai đoạn 1 chỉ có một mạng.
+- Thứ tự sắp xếp và index dùng tới:
+  - Thiết bị: `ID_DESC`, lọc `networkId` + `status` theo index (`network_id`, `status`, `id`), hoặc `ownerType` + `ownerId` + `status` theo index (`owner_type`, `owner_id`, `status`, `id`).
+  - Luật truy cập: `PRIORITY_ASC_ID_ASC`, lọc `networkId` + `status`. Đã đổi index thành (`network_id`, `status`, `priority`, `id`).
+  - Enrollment key: `ID_DESC`, lọc `networkId` + `status` theo index (`network_id`, `status`, `id`).
+  - Nếu màn danh sách có lựa chọn "mọi trạng thái" (`status` null) thì MySQL phải filesort trong phạm vi một mạng. Chấp nhận được với số thiết bị của một mạng; khi nào cần thì thêm index (`network_id`, `id`).
+- Các `Default*Filter` viết lại theo kiểu Builder tường minh (như `DefaultErpStockSerialFilter`) và chỉ chứa cột của bảng. Riêng thiết bị có `keywordPrefix` (join `DataIndex`, `dataType = TABLE_NAME_DEVICE`), được chuẩn hoá trong constructor bằng `VpnKeywords.toKeywordPrefix` (util mới, giống `ErpKeywords`).
+- Index keyword cho thiết bị sinh bằng `ezyplatform-keyword-suggest` (`--only repo,appender,service,controller`):
+  - `AdminVpnDeviceIndexAppender` đánh index `name`, `hostname`, `ipv4Address`, `os`, `tags` và id. Đã bỏ override `defaultStarted()` mà generator thêm vào.
+  - Repository có `findByKeywordPrefix` và các query theo `updatedAt`. Service có `getDevicesByKeywordPrefix`, đã đổi tên từ `getVpnDevicesByKeywordPrefix`.
+  - API `GET /vpn/api/v1/devices/suggest` (hoặc `/devices/search`) trả `AdminVpnDeviceResponse` qua converter.
+- Gotcha: `gen_keyword_suggest.py` báo lỗi khi admin plugin chưa có controller nào trong `controller/api`. Đã tạo trước `AdminApiVpnDeviceController` (`@EzyFeature("vpn_management")`) rồi mới chạy.
+- Còn lại cho bước 3/4:
+  - JS autocomplete thiết bị (`--only js`, sau khi có `templates/vpn/scripts/suggestion.html`); dùng ở form luật truy cập khi chọn loại `DEVICE`.
+  - Dòng `vpn_devices_index` trên màn settings, i18n `vpn_device_indexer` và `vpn_device_indexer_guide`.
+  - Ô tìm keyword ở màn danh sách thiết bị.
+
