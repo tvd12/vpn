@@ -19,6 +19,9 @@ const (
 	HomeEnv        = "VPN_CLIENT_HOME"
 	configFileName = "config.json"
 	keyFileName    = "private.key"
+
+	pendingKeyFileName         = "private.key.new"
+	keyRotationRequestFileName = "rotate-key.request"
 )
 
 type Device struct {
@@ -32,6 +35,7 @@ type Device struct {
 	StunServers         []string `json:"stunServers,omitempty"`
 	PollIntervalSeconds int      `json:"pollIntervalSeconds"`
 	Token               string   `json:"token"`
+	TokenIssuedAt       int64    `json:"tokenIssuedAt,omitempty"`
 	TokenExpiredAt      int64    `json:"tokenExpiredAt"`
 }
 
@@ -85,7 +89,47 @@ func Save(home string, value *Config) error {
 }
 
 func LoadPrivateKey(home string) (wgkey.Key, bool, error) {
-	data, err := os.ReadFile(filepath.Join(home, keyFileName))
+	return loadKeyFile(home, keyFileName)
+}
+
+func LoadPendingPrivateKey(home string) (wgkey.Key, bool, error) {
+	return loadKeyFile(home, pendingKeyFileName)
+}
+
+func SavePendingPrivateKey(home string, key wgkey.Key) error {
+	return writePrivateFile(home, pendingKeyFileName, []byte(key.String()+"\n"))
+}
+
+func PromotePendingPrivateKey(home string) error {
+	return permissionHint(os.Rename(filepath.Join(home, pendingKeyFileName), filepath.Join(home, keyFileName)))
+}
+
+func RemovePendingPrivateKey(home string) error {
+	return removeFile(filepath.Join(home, pendingKeyFileName))
+}
+
+func RequestKeyRotation(home string) error {
+	return writePrivateFile(home, keyRotationRequestFileName, []byte("1\n"))
+}
+
+func HasKeyRotationRequest(home string) bool {
+	_, err := os.Stat(filepath.Join(home, keyRotationRequestFileName))
+	return err == nil
+}
+
+func TakeKeyRotationRequest(home string) bool {
+	return os.Remove(filepath.Join(home, keyRotationRequestFileName)) == nil
+}
+
+func removeFile(file string) error {
+	if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return permissionHint(err)
+	}
+	return nil
+}
+
+func loadKeyFile(home, name string) (wgkey.Key, bool, error) {
+	data, err := os.ReadFile(filepath.Join(home, name))
 	if errors.Is(err, os.ErrNotExist) {
 		return wgkey.Key{}, false, nil
 	}
@@ -94,7 +138,7 @@ func LoadPrivateKey(home string) (wgkey.Key, bool, error) {
 	}
 	key, err := wgkey.ParseKey(string(data))
 	if err != nil {
-		return wgkey.Key{}, false, fmt.Errorf("%s is broken: %w", keyFileName, err)
+		return wgkey.Key{}, false, fmt.Errorf("%s is broken: %w", name, err)
 	}
 	return key, true, nil
 }

@@ -23,9 +23,12 @@ import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentHeartbeatResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentPeersResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentRegisterResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentTokenResponse;
 import org.youngmonkeys.vpn.admin.service.AdminVpnPeerService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnSettingService;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
+import org.youngmonkeys.vpn.model.VpnDeviceTokenModel;
+import org.youngmonkeys.vpn.model.VpnIssuedDeviceTokenModel;
 import org.youngmonkeys.vpn.model.VpnNetworkModel;
 import org.youngmonkeys.vpn.model.VpnRegisteredDeviceModel;
 
@@ -60,9 +63,23 @@ public class AdminVpnAgentModelDecorator {
 
     public AdminVpnAgentHeartbeatResponse decorateAgentHeartbeat(
         VpnDeviceModel device,
+        VpnDeviceTokenModel deviceToken,
         long version
     ) {
-        return modelToResponseConverter.toAgentHeartbeatResponse(device, version);
+        return modelToResponseConverter.toAgentHeartbeatResponse(
+            device,
+            deviceToken,
+            version,
+            settingService.getTunMtu(),
+            settingService.getStunServers(),
+            settingService.getPollIntervalSeconds()
+        );
+    }
+
+    public AdminVpnAgentTokenResponse decorateAgentToken(
+        VpnIssuedDeviceTokenModel issuedToken
+    ) {
+        return modelToResponseConverter.toAgentTokenResponse(issuedToken);
     }
 
     public AdminVpnAgentPeersResponse decorateAgentPeers(

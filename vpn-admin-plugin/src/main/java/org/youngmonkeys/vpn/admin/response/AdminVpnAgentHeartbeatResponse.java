@@ -19,9 +19,15 @@ package org.youngmonkeys.vpn.admin.response;
 import lombok.Builder;
 import lombok.Getter;
 
+import java.util.List;
+
 @Getter
 @Builder
 public class AdminVpnAgentHeartbeatResponse {
     private String status;
     private long version;
+    private int mtu;
+    private List<String> stunServers;
+    private int pollIntervalSeconds;
+    private long deviceTokenExpiredAt;
 }

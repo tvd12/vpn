@@ -46,6 +46,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runUp(ctx, args[1:], stdout, stderr)
 	case "down":
 		return runDown(args[1:], stdout, stderr)
+	case "rotate-key":
+		return runRotateKey(ctx, args[1:], stdout, stderr)
 	case "install-service":
 		return runInstallService(args[1:], stdout, stderr)
 	case "uninstall-service":
@@ -74,6 +76,7 @@ Commands:
   status    show the site, the device and its state on the site
   up        bring the tunnel up and keep the peers in sync with the site, until stopped
   down      stop the running "vpn-client up"
+  rotate-key  replace the WireGuard key of this machine (the running "vpn-client up" does it at its next sync)
   install-service    install and start vpn-client as a system service (systemd, launchd, Windows service)
   uninstall-service  stop and remove the system service
   version   print the version

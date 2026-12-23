@@ -27,6 +27,7 @@ import org.youngmonkeys.vpn.admin.controller.service.AdminVpnDeviceControllerSer
 import org.youngmonkeys.vpn.entity.VpnDeviceStatus;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.youngmonkeys.ezyplatform.constant.CommonConstants.VIEW_VARIABLE_ADDITIONAL_MESSAGE_KEYS;
@@ -47,6 +48,10 @@ public class AdminVpnDevicesController {
             .appendValuesToVariable(
                 VIEW_VARIABLE_ADDITIONAL_MESSAGE_KEYS,
                 messageKeys("", VpnDeviceStatus.values())
+            )
+            .appendValuesToVariable(
+                VIEW_VARIABLE_ADDITIONAL_MESSAGE_KEYS,
+                Arrays.asList("online", "offline")
             )
             .build();
     }

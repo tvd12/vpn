@@ -14,8 +14,10 @@ import (
 
 	"vpn-client/internal/api"
 	"vpn-client/internal/config"
+	"vpn-client/internal/keyrotation"
 	"vpn-client/internal/runner"
 	"vpn-client/internal/wg"
+	"vpn-client/internal/wgkey"
 )
 
 const (
@@ -62,11 +64,6 @@ func startUp(ctx context.Context, verbose bool, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "this machine is not registered, run \"vpn-client register\" first")
 		return exitAuth
 	}
-	privateKey, found, err := config.LoadPrivateKey(home)
-	if err != nil || !found {
-		fmt.Fprintln(stderr, "the private key is missing, run \"vpn-client register --force\"", err)
-		return exitError
-	}
 	_, network, err := net.ParseCIDR(cfg.Device.NetworkCidr)
 	if err != nil {
 		fmt.Fprintf(stderr, "invalid network %q, run \"vpn-client register --force\"\n", cfg.Device.NetworkCidr)
@@ -78,6 +75,17 @@ func startUp(ctx context.Context, verbose bool, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	defer release()
+	client := api.NewClient(cfg.SiteURL, toolName+"/"+version)
+	if promoted, err := keyrotation.Recover(ctx, home, client, cfg.Device.Token); err != nil {
+		fmt.Fprintln(stderr, "can not finish the last key rotation, keeping the current key:", err)
+	} else if promoted {
+		fmt.Fprintln(stdout, "finished the last key rotation")
+	}
+	privateKey, found, err := config.LoadPrivateKey(home)
+	if err != nil || !found {
+		fmt.Fprintln(stderr, "the private key is missing, run \"vpn-client register --force\"", err)
+		return exitError
+	}
 	logger := log.New(stdout, "", log.LstdFlags)
 	if cfg.ListenPort == 0 {
 		cfg.ListenPort = randomListenPort()
@@ -108,16 +116,42 @@ func startUp(ctx context.Context, verbose bool, stdout, stderr io.Writer) int {
 		tunnel.Name(), cfg.Device.Ipv4Address, cfg.Device.NetworkCidr, cfg.ListenPort, cfg.SiteURL,
 	)
 	r := runner.New(
-		api.NewClient(cfg.SiteURL, toolName+"/"+version),
+		client,
 		tunnel,
 		runner.Options{
 			DeviceToken:     cfg.Device.Token,
+			TokenIssuedAt:   millisToTime(cfg.Device.TokenIssuedAt),
+			TokenExpiredAt:  millisToTime(cfg.Device.TokenExpiredAt),
+			Mtu:             cfg.Device.Mtu,
 			ListenPort:      cfg.ListenPort,
 			PollInterval:    time.Duration(cfg.Device.PollIntervalSeconds) * time.Second,
 			StunServers:     cfg.Device.StunServers,
 			TunnelInterface: tunnel.Name(),
 			Network:         network,
 			Logger:          logger,
+			RotateKey: func(ctx context.Context, deviceToken string) (wgkey.Key, error) {
+				if !config.TakeKeyRotationRequest(home) {
+					return wgkey.Key{}, nil
+				}
+				logger.Print("rotating the WireGuard key")
+				return keyrotation.Rotate(ctx, home, client, deviceToken)
+			},
+			OnTokenRenewed: func(token string, issuedAt, expiredAt time.Time) {
+				cfg.Device.Token = token
+				cfg.Device.TokenIssuedAt = issuedAt.UnixMilli()
+				cfg.Device.TokenExpiredAt = expiredAt.UnixMilli()
+				if err := config.Save(home, cfg); err != nil {
+					logger.Printf("can not save the new device token, the old one stops working in 24 hours: %v", err)
+				}
+			},
+			OnSettingsChanged: func(settings runner.Settings) {
+				cfg.Device.Mtu = settings.Mtu
+				cfg.Device.StunServers = settings.StunServers
+				cfg.Device.PollIntervalSeconds = int(settings.PollInterval / time.Second)
+				if err := config.Save(home, cfg); err != nil {
+					logger.Printf("can not save the new settings: %v", err)
+				}
+			},
 			OnStatusChanged: func(status string) {
 				if status == "PENDING" {
 					logger.Print("waiting for an admin to approve this device on the VPN > Devices page")
@@ -179,4 +213,11 @@ func randomListenPort() int {
 		return minListenPort
 	}
 	return minListenPort + int(value.Int64())
+}
+
+func millisToTime(value int64) time.Time {
+	if value <= 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(value)
 }

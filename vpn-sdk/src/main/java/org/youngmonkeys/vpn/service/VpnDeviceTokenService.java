@@ -38,6 +38,7 @@ import static com.tvd12.ezyfox.io.EzyStrings.isBlank;
 import static org.youngmonkeys.ezyplatform.util.AccessTokens.hashAccessToken;
 import static org.youngmonkeys.ezyplatform.util.SecureRandomHashGenerators.generate;
 import static org.youngmonkeys.vpn.constant.VpnConstants.DEVICE_TOKEN_PREFIX;
+import static org.youngmonkeys.vpn.constant.VpnConstants.DEVICE_TOKEN_RENEW_GRACE_HOURS;
 import static org.youngmonkeys.vpn.constant.VpnConstants.DEVICE_TOKEN_TOUCH_INTERVAL_MILLIS;
 
 public class VpnDeviceTokenService {
@@ -83,6 +84,23 @@ public class VpnDeviceTokenService {
             .token(token)
             .expiredAt(expiredAt)
             .build();
+    }
+
+    public VpnIssuedDeviceTokenModel renewDeviceToken(
+        VpnDeviceTokenModel deviceToken,
+        int expirationDays
+    ) {
+        VpnIssuedDeviceTokenModel issuedToken = issueDeviceToken(
+            deviceToken.getDeviceId(),
+            expirationDays
+        );
+        LocalDateTime now = clock.nowDateTime();
+        deviceTokenRepository.updateExpiredAtByIdAndExpiredAtGt(
+            deviceToken.getId(),
+            now.plusHours(DEVICE_TOKEN_RENEW_GRACE_HOURS),
+            now
+        );
+        return issuedToken;
     }
 
     public VpnDeviceTokenModel getValidDeviceToken(String token) {

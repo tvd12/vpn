@@ -23,14 +23,31 @@ type fakeAPI struct {
 	peers         []api.Peer
 	peersCalls    []int64
 	lastHeartbeat api.HeartbeatRequest
+	extra         api.HeartbeatResponse
+	tokens        []string
+	renewCalls    int
+	renewAnswer   *api.TokenResponse
+	renewErr      error
 }
 
-func (f *fakeAPI) Heartbeat(_ context.Context, _ string, request api.HeartbeatRequest) (*api.HeartbeatResponse, error) {
+func (f *fakeAPI) Heartbeat(_ context.Context, deviceToken string, request api.HeartbeatRequest) (*api.HeartbeatResponse, error) {
 	f.lastHeartbeat = request
+	f.tokens = append(f.tokens, deviceToken)
 	if f.heartbeatErr != nil {
 		return nil, f.heartbeatErr
 	}
-	return &api.HeartbeatResponse{Status: f.status, Version: f.version}, nil
+	answer := f.extra
+	answer.Status = f.status
+	answer.Version = f.version
+	return &answer, nil
+}
+
+func (f *fakeAPI) RenewToken(context.Context, string) (*api.TokenResponse, error) {
+	f.renewCalls++
+	if f.renewErr != nil {
+		return nil, f.renewErr
+	}
+	return f.renewAnswer, nil
 }
 
 func (f *fakeAPI) Peers(_ context.Context, _ string, knownVersion int64) (*api.PeersResponse, error) {
@@ -46,6 +63,12 @@ type fakeTunnel struct {
 	rules      map[string][]string
 	public     netip.AddrPort
 	handshakes map[wgkey.Key]time.Time
+	keys       []wgkey.Key
+}
+
+func (f *fakeTunnel) SetPrivateKey(privateKey wgkey.Key) error {
+	f.keys = append(f.keys, privateKey)
+	return nil
 }
 
 func (f *fakeTunnel) ApplyPeers(peers []wg.Peer) error {
@@ -289,5 +312,139 @@ func TestEndpointRotatesWhenNoHandshake(t *testing.T) {
 	r.Sync(context.Background())
 	if len(tunnel.applied) != 2 {
 		t.Fatal("a peer with a recent handshake must keep its endpoint")
+	}
+}
+
+func TestTokenIsRenewedWhenAThirdOfItsLifetimeIsLeft(t *testing.T) {
+	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	agentAPI := &fakeAPI{
+		status:      "PENDING",
+		renewAnswer: &api.TokenResponse{DeviceToken: "vpnd_new", DeviceTokenExpiredAt: now.Add(90 * 24 * time.Hour).UnixMilli()},
+	}
+	var saved []string
+	r := newTestRunner(agentAPI, &fakeTunnel{})
+	r.options.Now = func() time.Time { return now }
+	r.options.TokenIssuedAt = now.Add(-80 * 24 * time.Hour)
+	r.options.TokenExpiredAt = now.Add(10 * 24 * time.Hour)
+	r.options.OnTokenRenewed = func(token string, issuedAt, expiredAt time.Time) {
+		saved = append(saved, token)
+		if !issuedAt.Equal(now) || !expiredAt.Equal(time.UnixMilli(now.Add(90*24*time.Hour).UnixMilli())) {
+			t.Errorf("unexpected dates %s %s", issuedAt, expiredAt)
+		}
+	}
+	agentAPI.extra.DeviceTokenExpiredAt = r.options.TokenExpiredAt.UnixMilli()
+	if err := r.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if agentAPI.renewCalls != 1 || len(saved) != 1 || saved[0] != "vpnd_new" {
+		t.Fatalf("the token must be renewed and saved once, calls %d saved %v", agentAPI.renewCalls, saved)
+	}
+	agentAPI.extra.DeviceTokenExpiredAt = now.Add(90 * 24 * time.Hour).UnixMilli()
+	if err := r.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if agentAPI.tokens[len(agentAPI.tokens)-1] != "vpnd_new" {
+		t.Fatal("the next heartbeat must use the new token")
+	}
+	if agentAPI.renewCalls != 1 {
+		t.Fatal("a fresh token must not be renewed again")
+	}
+}
+
+func TestTokenFarFromExpiryIsNotRenewed(t *testing.T) {
+	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	agentAPI := &fakeAPI{status: "PENDING"}
+	r := newTestRunner(agentAPI, &fakeTunnel{})
+	r.options.Now = func() time.Time { return now }
+	r.options.TokenIssuedAt = now.Add(-10 * 24 * time.Hour)
+	r.options.TokenExpiredAt = now.Add(355 * 24 * time.Hour)
+	agentAPI.extra.DeviceTokenExpiredAt = r.options.TokenExpiredAt.UnixMilli()
+	if err := r.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if agentAPI.renewCalls != 0 {
+		t.Fatal("a token with most of its lifetime left must not be renewed")
+	}
+}
+
+func TestFailedRenewalKeepsTheOldTokenAndWaitsBeforeRetrying(t *testing.T) {
+	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	agentAPI := &fakeAPI{status: "PENDING", renewErr: errors.New("site down")}
+	r := newTestRunner(agentAPI, &fakeTunnel{})
+	r.options.Now = func() time.Time { return now }
+	agentAPI.extra.DeviceTokenExpiredAt = now.Add(24 * time.Hour).UnixMilli()
+	r.Sync(context.Background())
+	r.Sync(context.Background())
+	if agentAPI.renewCalls != 1 {
+		t.Fatalf("a failed renewal must wait before retrying, calls %d", agentAPI.renewCalls)
+	}
+	if r.options.DeviceToken != "vpnd_x" {
+		t.Fatal("the old token must be kept")
+	}
+	now = now.Add(renewRetryInterval)
+	r.Sync(context.Background())
+	if agentAPI.renewCalls != 2 {
+		t.Fatal("the renewal must be retried after the retry interval")
+	}
+}
+
+func TestNewSettingsFromTheSiteAreAppliedAndSaved(t *testing.T) {
+	agentAPI := &fakeAPI{status: "PENDING"}
+	var saved []Settings
+	r := newTestRunner(agentAPI, &fakeTunnel{})
+	r.options.Mtu = 1420
+	r.options.StunServers = []string{"stun.a:3478"}
+	r.options.PollInterval = 15 * time.Second
+	r.options.OnSettingsChanged = func(settings Settings) { saved = append(saved, settings) }
+	agentAPI.extra = api.HeartbeatResponse{Mtu: 1420, StunServers: []string{"stun.a:3478"}, PollIntervalSeconds: 15}
+	r.Sync(context.Background())
+	if len(saved) != 0 {
+		t.Fatal("unchanged settings must not be saved")
+	}
+	agentAPI.extra = api.HeartbeatResponse{Mtu: 1380, StunServers: []string{"stun.b:3478"}, PollIntervalSeconds: 2}
+	r.Sync(context.Background())
+	if len(saved) != 1 {
+		t.Fatalf("changed settings must be saved once, got %d", len(saved))
+	}
+	if saved[0].Mtu != 1380 || saved[0].StunServers[0] != "stun.b:3478" || saved[0].PollInterval != minPollInterval {
+		t.Fatalf("unexpected settings %+v", saved[0])
+	}
+	if r.options.PollInterval != minPollInterval || r.options.StunServers[0] != "stun.b:3478" {
+		t.Fatal("the runner must use the new poll interval (never below the minimum) and STUN servers")
+	}
+}
+
+func TestRequestedKeyRotationSetsTheNewKeyOnTheTunnel(t *testing.T) {
+	tunnel := &fakeTunnel{}
+	r := newTestRunner(&fakeAPI{status: "PENDING"}, tunnel)
+	var newKey wgkey.Key
+	newKey[0] = 9
+	requests := 1
+	r.options.RotateKey = func(_ context.Context, deviceToken string) (wgkey.Key, error) {
+		if deviceToken != "vpnd_x" {
+			t.Errorf("the rotation must use the device token")
+		}
+		if requests == 0 {
+			return wgkey.Key{}, nil
+		}
+		requests--
+		return newKey, nil
+	}
+	r.Sync(context.Background())
+	r.Sync(context.Background())
+	if len(tunnel.keys) != 1 || tunnel.keys[0] != newKey {
+		t.Fatalf("the tunnel must take the new key once, got %v", tunnel.keys)
+	}
+}
+
+func TestRefusedKeyRotationKeepsTheTunnelKey(t *testing.T) {
+	tunnel := &fakeTunnel{}
+	r := newTestRunner(&fakeAPI{status: "PENDING"}, tunnel)
+	r.options.RotateKey = func(context.Context, string) (wgkey.Key, error) {
+		return wgkey.Key{}, errors.New("publicKey: duplicated")
+	}
+	r.Sync(context.Background())
+	if len(tunnel.keys) != 0 {
+		t.Fatal("a refused rotation must not touch the tunnel key")
 	}
 }

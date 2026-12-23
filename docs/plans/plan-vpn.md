@@ -1,6 +1,6 @@
 # Plan: VPN mesh (2 máy thông nhau qua WireGuard, EzyPlatform điều phối)
 
-Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1–7 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender, 3 màn admin, màn settings, xác thực device token, đăng ký thiết bị, cấp IP, mạng mặc định, enrollment key, duyệt/tắt/thu hồi thiết bị, heartbeat, danh sách peer theo luật, đổi key, `peer_version`), chưa build/test. Phần server của giai đoạn 1 đã đủ API cho agent. Bước 8–11 (client Go `vpn-client`: `login`, `register`, `status`, `up`, `down`, WireGuard, poll và áp peer, STUN chung socket, thử endpoint, lọc port chiều vào, `install-service`/`uninstall-service`) xong phần code, chưa chạy `go mod tidy`/`go test`/build. Tiếp theo là bước 12 (đổi key, job đánh dấu offline, gia hạn device token, heartbeat trả về settings mới). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
+Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1–7 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender, 3 màn admin, màn settings, xác thực device token, đăng ký thiết bị, cấp IP, mạng mặc định, enrollment key, duyệt/tắt/thu hồi thiết bị, heartbeat, danh sách peer theo luật, đổi key, `peer_version`), chưa build/test. Phần server của giai đoạn 1 đã đủ API cho agent. Bước 8–11 (client Go `vpn-client`: `login`, `register`, `status`, `up`, `down`, WireGuard, poll và áp peer, STUN chung socket, thử endpoint, lọc port chiều vào, `install-service`/`uninstall-service`) xong phần code, chưa chạy `go mod tidy`/`go test`/build. Bước 12 (gia hạn device token, heartbeat trả settings, online/offline trên màn thiết bị, lệnh `rotate-key`) xong phần code, chưa build/test. Tiếp theo là bước 13 (đóng gói `tool.json` kèm `wintun.dll`, phát hành client và plugin). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
 
 ## 1. Bối cảnh
 
@@ -128,7 +128,8 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 ## 10. Agent API (admin plugin, `/vpn/api/v1/agent`)
 
 - `POST /register`: header là admin token hoặc enrollment key. Body: `name`, `hostname`, `os`, `agentVersion`, `publicKey`. Trả về `deviceId`, `deviceToken`, `ipv4Address`, `networkCidr`, `mtu`, `stunServers`, `pollIntervalSeconds`.
-- `PUT /heartbeat`: dùng device token. Body `{endpoints: [{endpointType: LOCAL|STUN, address, port}]}` (tối đa 16, address là IP literal). Thay toàn bộ endpoint của thiết bị; có thay đổi thì tăng `peer_version`. Trả về `{status, version}`.
+- `PUT /heartbeat`: dùng device token. Body `{endpoints: [{endpointType: LOCAL|STUN, address, port}]}` (tối đa 16, address là IP literal). Thay toàn bộ endpoint của thiết bị; có thay đổi thì tăng `peer_version`. Trả về `{status, version, mtu, stunServers, pollIntervalSeconds, deviceTokenExpiredAt}`.
+- `POST /token/renew`: dùng device token hiện tại, cấp token mới theo `vpn_device_token_expiration_days` và rút hạn token cũ còn tối đa 24 giờ. Trả về `{deviceToken, deviceTokenExpiredAt}`.
 - `GET /peers?version=`: dùng device token. Nếu `version` bằng `peer_version` hiện tại thì trả `{version, changed: false, peers: []}` ngay (poll có điều kiện, chưa giữ kết nối kiểu long-poll). Ngược lại trả `{version, changed: true, peers: [{deviceId, name, publicKey, ipv4Address, allowedIps, endpoints, online, outboundPorts, inboundPorts}]}`. Thiết bị không ở `ACTIVE` nhận danh sách rỗng.
 - `PUT /key`: dùng device token. Body `{publicKey}`. Trả 204 và tăng `peer_version`.
 - `GET /me` (đã có từ bước 5): dùng device token. Trả về `id`, `networkId`, `name`, `ipv4Address`, `status`.
@@ -160,7 +161,7 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 9. Agent Go phần 2: TUN và wireguard-go, `up`/`down`, áp danh sách peer, poll.
 10. Agent Go phần 3: STUN chung socket, báo endpoint, thử endpoint, keepalive.
 11. Agent Go phần 4: `install-service` cho 3 hệ điều hành, lệnh `status`.
-12. Đổi key, thu hồi thiết bị, job đánh dấu offline, gia hạn device token.
+12. Gia hạn device token, heartbeat trả về settings mới, trạng thái online/offline (tính khi đọc, không cần job), lệnh `rotate-key` trên client.
 13. Đóng gói `tool.json` và phát hành agent (`release-ezyplatform-tool`), phát hành plugin (`release-ezyplatform-plugin`).
 
 ### 12.3 Giai đoạn 2 (chưa làm)
@@ -354,3 +355,13 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 - `up --service`: exit 3 (chưa đăng ký, bị thu hồi, bị tắt) đổi thành 0 để service không khởi động lại liên tục; muốn chạy lại thì `register --force` rồi `install-service`.
 - `status` hiện service đã cài chưa và chỗ xem log. `golang.org/x/sys` thành dependency trực tiếp: `go mod tidy` sẽ thêm vào `go.mod`.
 - Test: nội dung unit systemd (quote đường dẫn, `%` thành `%%`, không có `Environment` khi không đặt home) và plist launchd (escape XML, `SuccessfulExit=false`).
+
+### Bước 12 (2026-12-23): xong phần code, chưa build/test
+
+- Không làm job đánh dấu offline: `online` được tính lúc đọc từ `last_seen_at` và setting `vpn_device_offline_after_seconds` (`VpnDeviceService.isDeviceOnline`). `AdminVpnDeviceResponse` có thêm `online`, màn danh sách và chi tiết thiết bị hiện badge Trực tuyến/Ngoại tuyến (key `online`/`offline` chỉ thêm vào `messages_vi`, bản en lấy từ tên key; danh sách gửi 2 key này qua `VIEW_VARIABLE_ADDITIONAL_MESSAGE_KEYS`).
+- `POST /vpn/api/v1/agent/token/renew` (đã thêm vào `AUTO_PASS_URIS`): `VpnDeviceTokenService.renewDeviceToken` cấp token mới rồi `updateExpiredAtByIdAndExpiredAtGt` rút hạn token cũ về `now + DEVICE_TOKEN_RENEW_GRACE_HOURS` (24 giờ), để client chưa kịp lưu token mới vẫn chạy được. Server chưa giới hạn số lần gia hạn.
+- Heartbeat trả thêm `mtu`, `stunServers`, `pollIntervalSeconds`, `deviceTokenExpiredAt` (lấy từ token đang dùng). `/agent/me` trả thêm `publicKey` để client khôi phục khi đổi key dở dang.
+- Client runner: gia hạn khi thời gian còn lại của token ≤ 1/3 vòng đời (`tokenIssuedAt` mới lưu trong `config.json`; config cũ không có thì dùng ngưỡng 30 ngày), lỗi thì đợi 1 giờ mới thử lại và giữ token cũ. Settings mới từ heartbeat được áp ngay (chu kỳ poll, STUN) và lưu vào config; MTU chỉ có hiệu lực sau khi khởi động lại. Vòng lặp `Run` dùng timer mỗi lượt để nhận chu kỳ mới.
+- `vpn-client rotate-key`: nếu `up` đang chạy thì ghi file `rotate-key.request`, runner lấy nó ở lượt sync sau rồi đổi key và `IpcSet private_key` trên tunnel đang chạy. Nếu không chạy thì đổi trực tiếp. Gói `internal/keyrotation`: sinh key, lưu `private.key.new`, `PUT /agent/key`, đổi tên thành `private.key`. `up` gọi `Recover` sau khi giữ file pid: còn `private.key.new` thì hỏi `/agent/me`, site đã có key đó thì dùng, không thì xoá.
+- Hạn chế: nếu lúc `up` khởi động không gọi được site mà site đã nhận key mới, client vẫn dùng key cũ tới lần khởi động sau (peer không handshake được). Lưu config hỏng sau khi gia hạn thì sau 24 giờ token cũ hết hạn, phải `register --force`.
+- Test mới: `internal/keyrotation` (đổi key thành công, site từ chối, khôi phục 2 trường hợp), runner (gia hạn đúng ngưỡng, không gia hạn khi còn xa, thử lại sau 1 giờ, áp và lưu settings, đổi key trên tunnel, từ chối thì giữ key), api (`UpdateKey`, `RenewToken`), config (file yêu cầu đổi key).

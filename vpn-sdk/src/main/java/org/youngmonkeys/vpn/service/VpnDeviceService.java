@@ -181,6 +181,15 @@ public class VpnDeviceService {
         );
     }
 
+    public boolean isDeviceOnline(
+        VpnDeviceModel device,
+        int offlineAfterSeconds
+    ) {
+        long now = clock.toTimestamp(clock.nowDateTime());
+        return device.getLastSeenAt() > 0
+            && now - device.getLastSeenAt() <= offlineAfterSeconds * 1000L;
+    }
+
     public void touchDevice(VpnDeviceModel device) {
         LocalDateTime now = clock.nowDateTime();
         long nowMillis = clock.toTimestamp(now);

@@ -21,6 +21,8 @@ import lombok.AllArgsConstructor;
 import org.youngmonkeys.ezyplatform.model.PaginationModel;
 import org.youngmonkeys.vpn.admin.converter.AdminVpnModelToResponseConverter;
 import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceResponse;
+import org.youngmonkeys.vpn.admin.service.AdminVpnDeviceService;
+import org.youngmonkeys.vpn.admin.service.AdminVpnSettingService;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
 
 import java.util.Collections;
@@ -34,6 +36,8 @@ import static com.tvd12.ezyfox.io.EzyLists.newArrayList;
 @AllArgsConstructor
 public class AdminVpnDeviceModelDecorator {
 
+    private final AdminVpnDeviceService deviceService;
+    private final AdminVpnSettingService settingService;
     private final AdminVpnModelToResponseConverter modelToResponseConverter;
 
     public PaginationModel<AdminVpnDeviceResponse> decorateDevicePagination(
@@ -52,9 +56,11 @@ public class AdminVpnDeviceModelDecorator {
     public List<AdminVpnDeviceResponse> decorateDevices(
         List<VpnDeviceModel> models
     ) {
+        int offlineAfterSeconds = settingService.getDeviceOfflineAfterSeconds();
         return newArrayList(models, it ->
             modelToResponseConverter.toDeviceResponse(
-                it
+                it,
+                deviceService.isDeviceOnline(it, offlineAfterSeconds)
             )
         );
     }

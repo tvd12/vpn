@@ -28,6 +28,7 @@ public final class AdminVpnAgentUris {
     public static final String URI_AGENT_HEARTBEAT = "/agent/heartbeat";
     public static final String URI_AGENT_PEERS = "/agent/peers";
     public static final String URI_AGENT_KEY = "/agent/key";
+    public static final String URI_AGENT_TOKEN_RENEW = "/agent/token/renew";
     public static final String API_URI_PREFIX = "/vpn/api/v1";
     public static final List<String> AUTO_PASS_URIS = Collections.unmodifiableList(
         Arrays.asList(
@@ -35,7 +36,8 @@ public final class AdminVpnAgentUris {
             URI_AGENT_ENROLL,
             URI_AGENT_HEARTBEAT,
             URI_AGENT_PEERS,
-            URI_AGENT_KEY
+            URI_AGENT_KEY,
+            URI_AGENT_TOKEN_RENEW
         )
     );
 

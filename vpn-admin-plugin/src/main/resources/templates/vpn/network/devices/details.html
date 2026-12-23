@@ -50,7 +50,7 @@
     <div class="col-md-3 col-4"><label>[[#{tags}]]:</label></div>
     <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${device.tags}]]</div>
     <div class="col-md-3 col-4"><label>[[#{last_seen_at}]]:</label></div>
-    <div class="col-md-9 col-8" data-vpn-timestamp="datetime" th:attr="data-value=${device.lastSeenAt}"></div>
+    <div class="col-md-9 col-8"><span data-vpn-timestamp="datetime" th:attr="data-value=${device.lastSeenAt}"></span> <span th:class="${device.online ? 'badge badge-success' : 'badge badge-secondary'}">[[${device.online} ? #{online} : #{offline}]]</span></div>
     <div class="col-md-3 col-4"><label>[[#{status}]]:</label></div>
     <div class="col-md-9 col-8 status-text" th:attr="status=${device.status}">[[#{${#strings.toLowerCase(device.status)}}]]</div>
     <div class="col-md-3 col-4"><label>[[#{created_at}]]:</label></div>

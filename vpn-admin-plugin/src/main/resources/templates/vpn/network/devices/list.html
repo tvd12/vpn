@@ -209,7 +209,7 @@ vpn.buildVpnDeviceListItemHtml = function (item) {
             <td>${ezyadmin.escapeHtml(String(item.hostname || ''))}</td>
             <td>${ezyadmin.escapeHtml(String(item.os || ''))}</td>
             <td>${ezyadmin.escapeHtml(String(item.tags || ''))}</td>
-            <td>${vpn.formatVpnTimestamp(item.lastSeenAt, true)}</td>
+            <td>${vpn.formatVpnTimestamp(item.lastSeenAt, true)} <span class="badge ${item.online ? 'badge-success' : 'badge-secondary'}">${ezyadmin.getI18nMessage(item.online ? 'online' : 'offline')}</span></td>
             <td class="text-center ${ezyadmin.getTextColorByStatus(item.status)}">${ezyadmin.getI18nMessage(item.status.toLowerCase())}</td>
             <td class="text-center">
                 <a class="btn btn-link pr-1" href="${detailsUrl}">

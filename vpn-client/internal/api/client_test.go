@@ -93,3 +93,56 @@ func TestIncompleteRegistrationIsRejected(t *testing.T) {
 		t.Fatal("a registration without token and IP must be rejected")
 	}
 }
+
+func TestUpdateKeySendsDeviceTokenAndPublicKey(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut || r.URL.Path != "/vpn/api/v1/agent/key" {
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+		if r.Header.Get("X-Vpn-Device-Token") != "vpnd_a" {
+			t.Errorf("missing device token")
+		}
+		var body map[string]string
+		json.NewDecoder(r.Body).Decode(&body)
+		if body["publicKey"] != "new-pub" {
+			t.Errorf("unexpected body %+v", body)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	if err := NewClient(server.URL, "vpn-client/test").UpdateKey(context.Background(), "vpnd_a", "new-pub"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRenewTokenReturnsTheNewToken(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/vpn/api/v1/agent/token/renew" {
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+		if r.Header.Get("X-Vpn-Device-Token") != "vpnd_old" {
+			t.Errorf("the renewal must be authorized by the current token")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"deviceToken":"vpnd_new","deviceTokenExpiredAt":1900000000000}`))
+	}))
+	defer server.Close()
+	answer, err := NewClient(server.URL, "vpn-client/test").RenewToken(context.Background(), "vpnd_old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer.DeviceToken != "vpnd_new" || answer.DeviceTokenExpiredAt != 1900000000000 {
+		t.Fatalf("unexpected answer %+v", answer)
+	}
+}
+
+func TestRenewTokenRejectsAnEmptyToken(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+	if _, err := NewClient(server.URL, "vpn-client/test").RenewToken(context.Background(), "vpnd_old"); err == nil {
+		t.Fatal("an answer without a token must be an error, the old token must be kept")
+	}
+}

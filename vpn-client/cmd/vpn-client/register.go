@@ -106,6 +106,7 @@ func runRegister(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		StunServers:         answer.StunServers,
 		PollIntervalSeconds: answer.PollIntervalSeconds,
 		Token:               answer.DeviceToken,
+		TokenIssuedAt:       time.Now().UnixMilli(),
 		TokenExpiredAt:      answer.DeviceTokenExpiredAt,
 	}
 	cfg.ClearAdminToken()

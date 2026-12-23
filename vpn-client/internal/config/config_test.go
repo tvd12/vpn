@@ -99,3 +99,25 @@ func TestNormalizeSiteURL(t *testing.T) {
 		}
 	}
 }
+
+func TestKeyRotationRequestIsTakenOnce(t *testing.T) {
+	home := t.TempDir()
+	if HasKeyRotationRequest(home) || TakeKeyRotationRequest(home) {
+		t.Fatal("no request at first")
+	}
+	if err := RequestKeyRotation(home); err != nil {
+		t.Fatal(err)
+	}
+	if !HasKeyRotationRequest(home) {
+		t.Fatal("the request must be visible")
+	}
+	if !TakeKeyRotationRequest(home) || TakeKeyRotationRequest(home) {
+		t.Fatal("the request must be taken exactly once")
+	}
+}
+
+func TestRemovingAMissingPendingKeyIsNotAnError(t *testing.T) {
+	if err := RemovePendingPrivateKey(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+}

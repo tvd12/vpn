@@ -43,6 +43,17 @@ public interface VpnDeviceTokenRepository
 
     @EzyQuery(
         "UPDATE VpnDeviceToken e " +
+            "SET e.expiredAt = ?1, e.updatedAt = ?2 " +
+            "WHERE e.id = ?0 AND e.expiredAt > ?1"
+    )
+    void updateExpiredAtByIdAndExpiredAtGt(
+        long id,
+        LocalDateTime expiredAt,
+        LocalDateTime updatedAt
+    );
+
+    @EzyQuery(
+        "UPDATE VpnDeviceToken e " +
             "SET e.status = ?2, e.updatedAt = ?3 " +
             "WHERE e.deviceId = ?0 AND e.status = ?1"
     )

@@ -24,6 +24,7 @@ import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentHeartbeatResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentPeersResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentRegisterResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentTokenResponse;
 import org.youngmonkeys.vpn.admin.service.AdminVpnDeviceEndpointService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnDeviceRegistrationService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnDeviceService;
@@ -140,7 +141,19 @@ public class AdminVpnAgentControllerService {
         }
         return agentModelDecorator.decorateAgentHeartbeat(
             device,
+            token,
             networkService.getPeerVersion(device.getNetworkId())
+        );
+    }
+
+    public AdminVpnAgentTokenResponse renewDeviceToken(
+        VpnDeviceTokenModel token
+    ) {
+        return agentModelDecorator.decorateAgentToken(
+            deviceTokenService.renewDeviceToken(
+                token,
+                settingService.getDeviceTokenExpirationDays()
+            )
         );
     }
 

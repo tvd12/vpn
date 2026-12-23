@@ -35,6 +35,7 @@ import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentHeartbeatResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentPeersResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentRegisterResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentTokenResponse;
 import org.youngmonkeys.vpn.admin.validator.AdminVpnAgentValidator;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
 import org.youngmonkeys.vpn.model.VpnDeviceTokenModel;
@@ -45,6 +46,7 @@ import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_HE
 import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_KEY;
 import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_ME;
 import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_PEERS;
+import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_TOKEN_RENEW;
 import static org.youngmonkeys.vpn.constant.VpnConstants.HEADER_NAME_DEVICE_TOKEN;
 import static org.youngmonkeys.vpn.constant.VpnConstants.HEADER_NAME_ENROLLMENT_KEY;
 
@@ -129,5 +131,14 @@ public class AdminApiVpnAgentController {
             request.getPublicKey().trim()
         );
         return ResponseEntity.noContent();
+    }
+
+    @DoPost(URI_AGENT_TOKEN_RENEW)
+    public AdminVpnAgentTokenResponse agentTokenRenewPost(
+        @RequestHeader(HEADER_NAME_DEVICE_TOKEN) String deviceToken
+    ) {
+        VpnDeviceTokenModel token = agentValidator.validateDeviceToken(deviceToken);
+        agentValidator.validateAgentDevice(token.getDeviceId());
+        return agentControllerService.renewDeviceToken(token);
     }
 }

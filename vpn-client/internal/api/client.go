@@ -49,6 +49,7 @@ type DeviceResponse struct {
 	NetworkID   int64  `json:"networkId"`
 	Name        string `json:"name"`
 	Ipv4Address string `json:"ipv4Address"`
+	PublicKey   string `json:"publicKey"`
 	Status      string `json:"status"`
 }
 
@@ -224,8 +225,21 @@ type HeartbeatRequest struct {
 }
 
 type HeartbeatResponse struct {
-	Status  string `json:"status"`
-	Version int64  `json:"version"`
+	Status               string   `json:"status"`
+	Version              int64    `json:"version"`
+	Mtu                  int      `json:"mtu"`
+	StunServers          []string `json:"stunServers"`
+	PollIntervalSeconds  int      `json:"pollIntervalSeconds"`
+	DeviceTokenExpiredAt int64    `json:"deviceTokenExpiredAt"`
+}
+
+type TokenResponse struct {
+	DeviceToken          string `json:"deviceToken"`
+	DeviceTokenExpiredAt int64  `json:"deviceTokenExpiredAt"`
+}
+
+type keyRequest struct {
+	PublicKey string `json:"publicKey"`
 }
 
 type Peer struct {
@@ -266,6 +280,25 @@ func (c *Client) Peers(ctx context.Context, deviceToken string, knownVersion int
 	path := "/peers?version=" + strconv.FormatInt(knownVersion, 10)
 	if err := c.do(ctx, http.MethodGet, path, header, nil, &answer); err != nil {
 		return nil, err
+	}
+	return &answer, nil
+}
+
+func (c *Client) UpdateKey(ctx context.Context, deviceToken, publicKey string) error {
+	header := http.Header{}
+	header.Set(headerDeviceToken, deviceToken)
+	return c.do(ctx, http.MethodPut, "/key", header, keyRequest{PublicKey: publicKey}, nil)
+}
+
+func (c *Client) RenewToken(ctx context.Context, deviceToken string) (*TokenResponse, error) {
+	var answer TokenResponse
+	header := http.Header{}
+	header.Set(headerDeviceToken, deviceToken)
+	if err := c.do(ctx, http.MethodPost, "/token/renew", header, nil, &answer); err != nil {
+		return nil, err
+	}
+	if answer.DeviceToken == "" || answer.DeviceTokenExpiredAt <= 0 {
+		return nil, errors.New("the site did not return a new device token")
 	}
 	return &answer, nil
 }

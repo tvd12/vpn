@@ -26,5 +26,6 @@ public class AdminVpnAgentDeviceResponse {
     private long networkId;
     private String name;
     private String ipv4Address;
+    private String publicKey;
     private String status;
 }

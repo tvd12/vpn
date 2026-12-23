@@ -26,6 +26,7 @@ import org.youngmonkeys.vpn.admin.response.AdminVpnAgentHeartbeatResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentPeerResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentPeersResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentRegisterResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentTokenResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnCreatedEnrollmentKeyResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceEndpointResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceResponse;
@@ -35,7 +36,9 @@ import org.youngmonkeys.vpn.model.VpnAccessRuleModel;
 import org.youngmonkeys.vpn.model.VpnCreatedEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.VpnDeviceEndpointModel;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
+import org.youngmonkeys.vpn.model.VpnDeviceTokenModel;
 import org.youngmonkeys.vpn.model.VpnEnrollmentKeyModel;
+import org.youngmonkeys.vpn.model.VpnIssuedDeviceTokenModel;
 import org.youngmonkeys.vpn.model.VpnNetworkModel;
 import org.youngmonkeys.vpn.model.VpnPeerModel;
 import org.youngmonkeys.vpn.model.VpnRegisteredDeviceModel;
@@ -66,7 +69,8 @@ public class AdminVpnModelToResponseConverter {
     }
 
     public AdminVpnDeviceResponse toDeviceResponse(
-        VpnDeviceModel model
+        VpnDeviceModel model,
+        boolean online
     ) {
         return AdminVpnDeviceResponse.builder()
             .id(model.getId())
@@ -82,6 +86,7 @@ public class AdminVpnModelToResponseConverter {
             .ipv6Address(model.getIpv6Address())
             .tags(model.getTags())
             .lastSeenAt(model.getLastSeenAt())
+            .online(online)
             .keyUpdatedAt(model.getKeyUpdatedAt())
             .status(model.getStatus())
             .createdAt(model.getCreatedAt())
@@ -149,6 +154,7 @@ public class AdminVpnModelToResponseConverter {
             .networkId(model.getNetworkId())
             .name(model.getName())
             .ipv4Address(model.getIpv4Address())
+            .publicKey(model.getPublicKey())
             .status(model.getStatus())
             .build();
     }
@@ -186,11 +192,28 @@ public class AdminVpnModelToResponseConverter {
 
     public AdminVpnAgentHeartbeatResponse toAgentHeartbeatResponse(
         VpnDeviceModel device,
-        long version
+        VpnDeviceTokenModel deviceToken,
+        long version,
+        int mtu,
+        List<String> stunServers,
+        int pollIntervalSeconds
     ) {
         return AdminVpnAgentHeartbeatResponse.builder()
             .status(device.getStatus())
             .version(version)
+            .mtu(mtu)
+            .stunServers(stunServers)
+            .pollIntervalSeconds(pollIntervalSeconds)
+            .deviceTokenExpiredAt(deviceToken.getExpiredAt())
+            .build();
+    }
+
+    public AdminVpnAgentTokenResponse toAgentTokenResponse(
+        VpnIssuedDeviceTokenModel issuedToken
+    ) {
+        return AdminVpnAgentTokenResponse.builder()
+            .deviceToken(issuedToken.getToken())
+            .deviceTokenExpiredAt(issuedToken.getExpiredAt())
             .build();
     }
 

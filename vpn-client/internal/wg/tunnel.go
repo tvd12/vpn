@@ -91,6 +91,10 @@ func (t *Tunnel) setPrivateKeyAndPort(privateKey wgkey.Key, port int) error {
 	return t.device.IpcSet(fmt.Sprintf("private_key=%s\nlisten_port=0\n", privateKey.Hex()))
 }
 
+func (t *Tunnel) SetPrivateKey(privateKey wgkey.Key) error {
+	return t.device.IpcSet(fmt.Sprintf("private_key=%s\n", privateKey.Hex()))
+}
+
 func (t *Tunnel) Name() string {
 	return t.name
 }

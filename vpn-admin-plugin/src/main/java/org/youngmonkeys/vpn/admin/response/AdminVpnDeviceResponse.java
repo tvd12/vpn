@@ -35,6 +35,7 @@ public class AdminVpnDeviceResponse {
     private String ipv6Address;
     private String tags;
     private long lastSeenAt;
+    private boolean online;
     private long keyUpdatedAt;
     private String status;
     private long createdAt;
