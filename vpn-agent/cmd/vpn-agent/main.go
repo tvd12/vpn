@@ -1,0 +1,75 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
+)
+
+const (
+	toolName = "vpn-agent"
+	version  = "0.0.1"
+)
+
+const (
+	exitOK = iota
+	exitError
+	exitUsage
+	exitAuth
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
+}
+
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		printUsage(stderr)
+		return exitUsage
+	}
+	switch args[0] {
+	case "login":
+		return runLogin(ctx, args[1:], stdout, stderr)
+	case "logout":
+		return runLogout(args[1:], stdout, stderr)
+	case "register":
+		return runRegister(ctx, args[1:], stdout, stderr)
+	case "status":
+		return runStatus(ctx, args[1:], stdout, stderr)
+	case "version", "-version", "--version":
+		fmt.Fprintln(stdout, toolName+" "+version)
+		return exitOK
+	case "help", "-h", "-help", "--help":
+		printUsage(stdout)
+		return exitOK
+	}
+	fmt.Fprintf(stderr, "unknown command: %s\n\n", args[0])
+	printUsage(stderr)
+	return exitUsage
+}
+
+func printUsage(w io.Writer) {
+	fmt.Fprint(w, `Usage: vpn-agent <command> [options]
+
+Joins this machine to the private network (WireGuard) managed by an EzyPlatform site.
+
+Commands:
+  login     log in to the admin of the site with EzyLogin CLI login
+  logout    forget the admin access token saved on this machine
+  register  create the WireGuard key and register this machine on the site
+  status    show the site, the device and its state on the site
+  version   print the version
+
+Run "vpn-agent <command> -h" for the options of a command.
+
+Files are kept in /etc/ezyplatform-vpn (Linux), /Library/Application Support/EzyPlatform VPN
+(macOS), %ProgramData%\EzyPlatform VPN (Windows) or VPN_AGENT_HOME: config.json and
+private.key, both readable by the owner only.
+`)
+}

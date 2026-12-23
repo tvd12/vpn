@@ -1,6 +1,6 @@
 # Plan: VPN mesh (2 máy thông nhau qua WireGuard, EzyPlatform điều phối)
 
-Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1–7 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender, 3 màn admin, màn settings, xác thực device token, đăng ký thiết bị, cấp IP, mạng mặc định, enrollment key, duyệt/tắt/thu hồi thiết bị, heartbeat, danh sách peer theo luật, đổi key, `peer_version`), chưa build/test. Phần server của giai đoạn 1 đã đủ API cho agent. Tiếp theo là bước 8 (agent Go phần 1). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
+Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1–7 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender, 3 màn admin, màn settings, xác thực device token, đăng ký thiết bị, cấp IP, mạng mặc định, enrollment key, duyệt/tắt/thu hồi thiết bị, heartbeat, danh sách peer theo luật, đổi key, `peer_version`), chưa build/test. Phần server của giai đoạn 1 đã đủ API cho agent. Bước 8 (agent Go phần 1: `login`, `register`, `status`) xong phần code, chưa chạy `go test`/build. Tiếp theo là bước 9 (TUN, wireguard-go, `up`/`down`, áp danh sách peer, poll). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
 
 ## 1. Bối cảnh
 
@@ -319,3 +319,12 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 - `online` = `last_seen_at` trong `vpn_device_offline_after_seconds`. Trạng thái online đổi không tăng `peer_version`, nên agent chỉ thấy `online` mới khi danh sách đổi vì lý do khác; giá trị này chỉ để hiển thị.
 - Luật truy cập: `sourceValue`/`destinationValue` bắt buộc khi loại là `TAG`/`DEVICE`, `DEVICE` phải là id số. `ports` rỗng được lưu thành `*`; ngược lại là danh sách cổng hoặc khoảng `a-b` (1–65535), bỏ khoảng trắng khi lưu. Form có autocomplete thiết bị (chỉ bật khi loại là `DEVICE`, gửi id trong `Tên<id>`); sửa một luật cũ thì ô hiện id, chưa hiện tên.
 - `GET /peers` chưa giữ kết nối (long-poll thật). Agent poll theo `pollIntervalSeconds` và gửi `version` đã biết; khi cần nối nhanh hơn thì làm long-poll async hoặc socket plugin ở giai đoạn 2.
+
+### Bước 8 (2026-12-23): xong phần code, chưa chạy `go test`/build
+- Module Go `vpn-agent` (`go 1.22`, chưa có dependency ngoài): `cmd/vpn-agent` (main, `login`, `logout`, `register`, `status`), `internal/ezylogin` (EzyLogin CLI login lấy từ `ezyai-agent/login.go`, token ở `ezylogin/api/v1/cli/me/token`, `device_type=EZYPLATFORM_APP`, `client_name=vpn-agent@<hostname>`), `internal/config`, `internal/wgkey`, `internal/api`. Có `build.sh` (5 nền tảng, CGO tắt) và README; `tool.json` để bước 13.
+- Key: `wgkey` sinh 32 byte ngẫu nhiên, clamp theo X25519, public key tính bằng `crypto/ecdh` (thư viện chuẩn), mã hoá base64 chuẩn có padding như `wg`. Test có vector của RFC 7748.
+- Thư mục cấu hình theo mục 11 (hoặc `VPN_AGENT_HOME`), thư mục 700, `config.json` và `private.key` 600, ghi qua file tạm rồi rename. Thiếu quyền thì báo chạy bằng root hoặc đặt `VPN_AGENT_HOME`.
+- `register`: dùng admin token (phải login đúng site đó và còn hạn) hoặc enrollment key (`VPN_AGENT_ENROLLMENT_KEY`, hoặc `--enrollment-key` dù lộ trong danh sách tiến trình). Dùng lại `private.key` nếu đã có (trường hợp lần trước lỗi); `--force` sinh key mới, chỉ ghi đè `private.key` khi server nhận. Đăng ký xong thì xoá admin token khỏi máy. 401 khi dùng admin token thì xoá token và báo login lại.
+- `status`: gọi `/agent/me` để cập nhật tên, IP, trạng thái; 401 là bị thu hồi/token hết hạn, 403 là bị tắt (exit 3); `--offline` chỉ in trạng thái đã lưu.
+- API client: trả `*api.Error` (status + map lỗi theo field); trang HTML 200 (plugin chưa cài hoặc nhầm URL web) bị coi là lỗi.
+- Bước 9 cần nhớ: `up` phải chạy bằng root, đọc `private.key` + `config.json`, thêm dependency `golang.zx2c4.com/wireguard` (kiểm tra bản yêu cầu Go nào trước khi nâng `go` trong `go.mod`).
