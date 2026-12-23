@@ -17,7 +17,7 @@
 package org.youngmonkeys.vpn.repo;
 
 import com.tvd12.ezydata.database.EzyDatabaseRepository;
-import com.tvd12.ezydata.database.annotation.EzyQuery;
+import com.tvd12.ezyfox.database.annotation.EzyQuery;
 import org.youngmonkeys.vpn.entity.VpnDeviceEndpoint;
 
 import java.util.Collection;

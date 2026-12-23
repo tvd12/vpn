@@ -105,6 +105,12 @@ public class VpnPeerService {
                     .inboundPorts(mergePorts(inboundPorts))
             );
         }
+        return buildPeersWithEndpoints(builderByPeerId);
+    }
+
+    private List<VpnPeerModel> buildPeersWithEndpoints(
+        Map<Long, VpnPeerModel.VpnPeerModelBuilder> builderByPeerId
+    ) {
         Map<Long, List<VpnDeviceEndpointModel>> endpointsByDeviceId =
             deviceEndpointService.getDeviceEndpointsMapByDeviceIds(
                 builderByPeerId.keySet()

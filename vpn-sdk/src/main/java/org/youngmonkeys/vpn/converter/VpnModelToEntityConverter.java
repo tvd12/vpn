@@ -46,17 +46,6 @@ public class VpnModelToEntityConverter {
         return entity;
     }
 
-    public void mergeToEntity(
-        SaveVpnNetworkModel model,
-        VpnNetwork entity
-    ) {
-        entity.setName(model.getName());
-        entity.setIpv4Cidr(model.getIpv4Cidr());
-        entity.setIpv6Cidr(model.getIpv6Cidr());
-        entity.setStatus(model.getStatus());
-        entity.setUpdatedAt(clock.nowDateTime());
-    }
-
     public VpnDevice toEntity(
         SaveVpnDeviceModel model
     ) {
@@ -64,16 +53,6 @@ public class VpnModelToEntityConverter {
         mergeToEntity(model, entity);
         entity.setCreatedAt(entity.getUpdatedAt());
         return entity;
-    }
-
-    public void mergeToEntity(
-        SaveVpnDeviceModel model,
-        VpnDevice entity
-    ) {
-        entity.setName(model.getName());
-        entity.setTags(model.getTags());
-        entity.setStatus(model.getStatus());
-        entity.setUpdatedAt(clock.nowDateTime());
     }
 
     public VpnDeviceEndpoint toEntity(
@@ -89,15 +68,6 @@ public class VpnModelToEntityConverter {
         return entity;
     }
 
-    public void mergeToEntity(
-        SaveVpnDeviceEndpointModel model,
-        VpnDeviceEndpoint entity
-    ) {
-
-        entity.setStatus(model.getStatus());
-        entity.setUpdatedAt(clock.nowDateTime());
-    }
-
     public VpnDeviceToken toEntity(
         SaveVpnDeviceTokenModel model
     ) {
@@ -109,16 +79,6 @@ public class VpnModelToEntityConverter {
         return entity;
     }
 
-    public void mergeToEntity(
-        SaveVpnDeviceTokenModel model,
-        VpnDeviceToken entity
-    ) {
-        entity.setExpiredAt(clock.toLocalDateTime(model.getExpiredAt()));
-        entity.setLastUsedAt(clock.toLocalDateTimeOrNull(model.getLastUsedAt()));
-        entity.setStatus(model.getStatus());
-        entity.setUpdatedAt(clock.nowDateTime());
-    }
-
     public VpnAccessRule toEntity(
         SaveVpnAccessRuleModel model
     ) {
@@ -127,6 +87,60 @@ public class VpnModelToEntityConverter {
         mergeToEntity(model, entity);
         entity.setCreatedAt(entity.getUpdatedAt());
         return entity;
+    }
+
+    public VpnEnrollmentKey toEntity(
+        SaveVpnEnrollmentKeyModel model,
+        String keyHash,
+        String keyPrefix
+    ) {
+        VpnEnrollmentKey entity = new VpnEnrollmentKey();
+        entity.setNetworkId(model.getNetworkId());
+        entity.setKeyHash(keyHash);
+        entity.setKeyPrefix(keyPrefix);
+        mergeToEntity(model, entity);
+        entity.setCreatedAt(entity.getUpdatedAt());
+        return entity;
+    }
+
+    public void mergeToEntity(
+        SaveVpnNetworkModel model,
+        VpnNetwork entity
+    ) {
+        entity.setName(model.getName());
+        entity.setIpv4Cidr(model.getIpv4Cidr());
+        entity.setIpv6Cidr(model.getIpv6Cidr());
+        entity.setStatus(model.getStatus());
+        entity.setUpdatedAt(clock.nowDateTime());
+    }
+
+    public void mergeToEntity(
+        SaveVpnDeviceModel model,
+        VpnDevice entity
+    ) {
+        entity.setName(model.getName());
+        entity.setTags(model.getTags());
+        entity.setStatus(model.getStatus());
+        entity.setUpdatedAt(clock.nowDateTime());
+    }
+
+    public void mergeToEntity(
+        SaveVpnDeviceEndpointModel model,
+        VpnDeviceEndpoint entity
+    ) {
+
+        entity.setStatus(model.getStatus());
+        entity.setUpdatedAt(clock.nowDateTime());
+    }
+
+    public void mergeToEntity(
+        SaveVpnDeviceTokenModel model,
+        VpnDeviceToken entity
+    ) {
+        entity.setExpiredAt(clock.toLocalDateTime(model.getExpiredAt()));
+        entity.setLastUsedAt(clock.toLocalDateTimeOrNull(model.getLastUsedAt()));
+        entity.setStatus(model.getStatus());
+        entity.setUpdatedAt(clock.nowDateTime());
     }
 
     public void mergeToEntity(
@@ -142,20 +156,6 @@ public class VpnModelToEntityConverter {
         entity.setPriority(model.getPriority());
         entity.setStatus(model.getStatus());
         entity.setUpdatedAt(clock.nowDateTime());
-    }
-
-    public VpnEnrollmentKey toEntity(
-        SaveVpnEnrollmentKeyModel model,
-        String keyHash,
-        String keyPrefix
-    ) {
-        VpnEnrollmentKey entity = new VpnEnrollmentKey();
-        entity.setNetworkId(model.getNetworkId());
-        entity.setKeyHash(keyHash);
-        entity.setKeyPrefix(keyPrefix);
-        mergeToEntity(model, entity);
-        entity.setCreatedAt(entity.getUpdatedAt());
-        return entity;
     }
 
     public void mergeToEntity(

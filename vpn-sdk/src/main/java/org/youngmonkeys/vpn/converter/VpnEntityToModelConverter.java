@@ -49,8 +49,8 @@ public class VpnEntityToModelConverter {
             .ipv6Cidr(entity.getIpv6Cidr())
             .peerVersion(entity.getPeerVersion())
             .status(entity.getStatus())
-            .createdAt(toTimestamp(entity.getCreatedAt()))
-            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .createdAt(clock.toTimestamp(entity.getCreatedAt()))
+            .updatedAt(clock.toTimestamp(entity.getUpdatedAt()))
             .build();
     }
 
@@ -73,11 +73,11 @@ public class VpnEntityToModelConverter {
             .ipv4Address(entity.getIpv4Address())
             .ipv6Address(entity.getIpv6Address())
             .tags(entity.getTags())
-            .lastSeenAt(toTimestamp(entity.getLastSeenAt()))
-            .keyUpdatedAt(toTimestamp(entity.getKeyUpdatedAt()))
+            .lastSeenAt(clock.toTimestamp(entity.getLastSeenAt()))
+            .keyUpdatedAt(clock.toTimestamp(entity.getKeyUpdatedAt()))
             .status(entity.getStatus())
-            .createdAt(toTimestamp(entity.getCreatedAt()))
-            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .createdAt(clock.toTimestamp(entity.getCreatedAt()))
+            .updatedAt(clock.toTimestamp(entity.getUpdatedAt()))
             .build();
     }
 
@@ -94,8 +94,8 @@ public class VpnEntityToModelConverter {
             .address(entity.getAddress())
             .port(entity.getPort())
             .status(entity.getStatus())
-            .createdAt(toTimestamp(entity.getCreatedAt()))
-            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .createdAt(clock.toTimestamp(entity.getCreatedAt()))
+            .updatedAt(clock.toTimestamp(entity.getUpdatedAt()))
             .build();
     }
 
@@ -109,11 +109,11 @@ public class VpnEntityToModelConverter {
             .id(entity.getId())
             .deviceId(entity.getDeviceId())
             .tokenHash(entity.getTokenHash())
-            .expiredAt(toTimestamp(entity.getExpiredAt()))
-            .lastUsedAt(toTimestamp(entity.getLastUsedAt()))
+            .expiredAt(clock.toTimestamp(entity.getExpiredAt()))
+            .lastUsedAt(clock.toTimestamp(entity.getLastUsedAt()))
             .status(entity.getStatus())
-            .createdAt(toTimestamp(entity.getCreatedAt()))
-            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .createdAt(clock.toTimestamp(entity.getCreatedAt()))
+            .updatedAt(clock.toTimestamp(entity.getUpdatedAt()))
             .build();
     }
 
@@ -134,8 +134,8 @@ public class VpnEntityToModelConverter {
             .ports(entity.getPorts())
             .priority(entity.getPriority())
             .status(entity.getStatus())
-            .createdAt(toTimestamp(entity.getCreatedAt()))
-            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .createdAt(clock.toTimestamp(entity.getCreatedAt()))
+            .updatedAt(clock.toTimestamp(entity.getUpdatedAt()))
             .build();
     }
 
@@ -154,10 +154,10 @@ public class VpnEntityToModelConverter {
             .usageType(entity.getUsageType())
             .tags(entity.getTags())
             .usedCount(entity.getUsedCount())
-            .expiredAt(toTimestamp(entity.getExpiredAt()))
+            .expiredAt(clock.toTimestamp(entity.getExpiredAt()))
             .status(entity.getStatus())
-            .createdAt(toTimestamp(entity.getCreatedAt()))
-            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .createdAt(clock.toTimestamp(entity.getCreatedAt()))
+            .updatedAt(clock.toTimestamp(entity.getUpdatedAt()))
             .build();
     }
 }
