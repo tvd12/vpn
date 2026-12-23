@@ -6,7 +6,9 @@ import (
 	"io"
 	"log"
 	"net"
+	"net/netip"
 	"testing"
+	"time"
 
 	"vpn-client/internal/api"
 	"vpn-client/internal/netinfo"
@@ -40,7 +42,10 @@ func (f *fakeAPI) Peers(_ context.Context, _ string, knownVersion int64) (*api.P
 }
 
 type fakeTunnel struct {
-	applied [][]wg.Peer
+	applied    [][]wg.Peer
+	rules      map[string][]string
+	public     netip.AddrPort
+	handshakes map[wgkey.Key]time.Time
 }
 
 func (f *fakeTunnel) ApplyPeers(peers []wg.Peer) error {
@@ -48,12 +53,27 @@ func (f *fakeTunnel) ApplyPeers(peers []wg.Peer) error {
 	return nil
 }
 
+func (f *fakeTunnel) SetInboundRules(rules map[string][]string) {
+	f.rules = rules
+}
+
+func (f *fakeTunnel) DiscoverPublicEndpoint(context.Context, []string) (netip.AddrPort, error) {
+	if !f.public.IsValid() {
+		return netip.AddrPort{}, errors.New("no STUN response")
+	}
+	return f.public, nil
+}
+
+func (f *fakeTunnel) LastHandshakes() (map[wgkey.Key]time.Time, error) {
+	return f.handshakes, nil
+}
+
 func lan(value string) netinfo.LocalNetwork {
 	ip, network, _ := net.ParseCIDR(value)
 	return netinfo.LocalNetwork{Address: ip.To4(), Network: network}
 }
 
-func newTestRunner(agentAPI AgentAPI, tunnel PeerApplier) *Runner {
+func newTestRunner(agentAPI AgentAPI, tunnel Tunnel) *Runner {
 	return New(agentAPI, tunnel, Options{
 		DeviceToken: "vpnd_x",
 		ListenPort:  41641,
@@ -196,5 +216,78 @@ func TestEndpointPrefersSameLanThenStun(t *testing.T) {
 	ipv6 := api.Endpoint{EndpointType: "STUN", Address: "2001:db8::1", Port: 51820}
 	if got := chooseEndpoint([]api.Endpoint{ipv6}, local); got != "[2001:db8::1]:51820" {
 		t.Fatalf("IPv6 endpoints need brackets, got %s", got)
+	}
+}
+
+func TestHeartbeatAddsStunEndpointOfTheWireGuardPort(t *testing.T) {
+	agentAPI := &fakeAPI{status: "PENDING"}
+	tunnel := &fakeTunnel{public: netip.MustParseAddrPort("203.0.113.9:60001")}
+	r := newTestRunner(agentAPI, tunnel)
+	r.options.StunServers = []string{"stun.example.com:3478"}
+	if err := r.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	endpoints := agentAPI.lastHeartbeat.Endpoints
+	if len(endpoints) != 2 || endpoints[1].EndpointType != "STUN" ||
+		endpoints[1].Address != "203.0.113.9" || endpoints[1].Port != 60001 {
+		t.Fatalf("the STUN endpoint must be reported, got %+v", endpoints)
+	}
+	tunnel.public = netip.AddrPort{}
+	if err := r.Sync(context.Background()); err != nil {
+		t.Fatal("a STUN failure must not stop the heartbeat")
+	}
+	if len(agentAPI.lastHeartbeat.Endpoints) != 1 {
+		t.Fatalf("only LAN endpoints when STUN fails, got %+v", agentAPI.lastHeartbeat.Endpoints)
+	}
+}
+
+func TestInboundRulesFollowThePeers(t *testing.T) {
+	ssh := peer(5)
+	ssh.Ipv4Address = "100.64.0.5"
+	ssh.InboundPorts = []string{"22"}
+	agentAPI := &fakeAPI{status: "ACTIVE", version: 1, peers: []api.Peer{ssh}}
+	tunnel := &fakeTunnel{}
+	r := newTestRunner(agentAPI, tunnel)
+	r.Sync(context.Background())
+	if ports := tunnel.rules["100.64.0.5"]; len(ports) != 1 || ports[0] != "22" {
+		t.Fatalf("inbound rules must come from the peer list, got %v", tunnel.rules)
+	}
+	agentAPI.heartbeatErr = &api.Error{Status: 401}
+	r.Run(context.Background())
+	if len(tunnel.rules) != 0 {
+		t.Fatalf("a revoked device must drop every inbound rule, got %v", tunnel.rules)
+	}
+}
+
+func TestEndpointRotatesWhenNoHandshake(t *testing.T) {
+	now := time.Unix(1700000000, 0)
+	target := peer(5,
+		api.Endpoint{EndpointType: "LOCAL", Address: "192.168.1.30", Port: 41641},
+		api.Endpoint{EndpointType: "STUN", Address: "203.0.113.30", Port: 60030},
+	)
+	key, _ := wgkey.ParseKey(target.PublicKey)
+	agentAPI := &fakeAPI{status: "ACTIVE", version: 1, peers: []api.Peer{target}}
+	tunnel := &fakeTunnel{handshakes: map[wgkey.Key]time.Time{}}
+	r := newTestRunner(agentAPI, tunnel)
+	r.options.Now = func() time.Time { return now }
+	r.Sync(context.Background())
+	if tunnel.applied[0][0].Endpoint != "192.168.1.30:41641" {
+		t.Fatalf("the same LAN address must be tried first, got %s", tunnel.applied[0][0].Endpoint)
+	}
+	now = now.Add(10 * time.Second)
+	r.Sync(context.Background())
+	if len(tunnel.applied) != 1 {
+		t.Fatal("an endpoint must get time to handshake before switching")
+	}
+	now = now.Add(15 * time.Second)
+	r.Sync(context.Background())
+	if len(tunnel.applied) != 2 || tunnel.applied[1][0].Endpoint != "203.0.113.30:60030" {
+		t.Fatalf("expected a switch to the STUN endpoint, applied %v", tunnel.applied)
+	}
+	tunnel.handshakes[key] = now
+	now = now.Add(time.Minute)
+	r.Sync(context.Background())
+	if len(tunnel.applied) != 2 {
+		t.Fatal("a peer with a recent handshake must keep its endpoint")
 	}
 }

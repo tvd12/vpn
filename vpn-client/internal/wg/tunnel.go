@@ -2,16 +2,20 @@ package wg
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
 	"golang.zx2c4.com/wireguard/tun"
 
+	"vpn-client/internal/filter"
 	"vpn-client/internal/wgkey"
 )
 
@@ -26,6 +30,8 @@ type Config struct {
 
 type Tunnel struct {
 	device *device.Device
+	bind   *stunBind
+	filter *filter.Filter
 	name   string
 	mutex  sync.Mutex
 	peers  map[wgkey.Key]Peer
@@ -48,8 +54,20 @@ func Start(config Config) (*Tunnel, error) {
 	if config.Verbose {
 		level = device.LogLevelVerbose
 	}
-	wgDevice := device.NewDevice(tunDevice, conn.NewDefaultBind(), device.NewLogger(level, "wireguard: "))
-	tunnel := &Tunnel{device: wgDevice, name: name, peers: map[wgkey.Key]Peer{}}
+	packetFilter := filter.New()
+	bind := newStunBind(conn.NewDefaultBind())
+	wgDevice := device.NewDevice(
+		&filteredTUN{Device: tunDevice, filter: packetFilter},
+		bind,
+		device.NewLogger(level, "wireguard: "),
+	)
+	tunnel := &Tunnel{
+		device: wgDevice,
+		bind:   bind,
+		filter: packetFilter,
+		name:   name,
+		peers:  map[wgkey.Key]Peer{},
+	}
 	if err := tunnel.setPrivateKeyAndPort(config.PrivateKey, config.ListenPort); err != nil {
 		wgDevice.Close()
 		return nil, err
@@ -104,6 +122,22 @@ func (t *Tunnel) ApplyPeers(peers []Peer) error {
 	}
 	t.peers = next
 	return nil
+}
+
+func (t *Tunnel) SetInboundRules(rules map[string][]string) {
+	t.filter.SetInboundRules(rules)
+}
+
+func (t *Tunnel) DiscoverPublicEndpoint(ctx context.Context, servers []string) (netip.AddrPort, error) {
+	return t.bind.discover(ctx, servers)
+}
+
+func (t *Tunnel) LastHandshakes() (map[wgkey.Key]time.Time, error) {
+	state, err := t.device.IpcGet()
+	if err != nil {
+		return nil, err
+	}
+	return parseHandshakes(state), nil
 }
 
 func (t *Tunnel) PeerCount() int {

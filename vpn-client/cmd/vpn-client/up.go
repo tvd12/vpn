@@ -94,6 +94,7 @@ func runUp(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			DeviceToken:     cfg.Device.Token,
 			ListenPort:      cfg.ListenPort,
 			PollInterval:    time.Duration(cfg.Device.PollIntervalSeconds) * time.Second,
+			StunServers:     cfg.Device.StunServers,
 			TunnelInterface: tunnel.Name(),
 			Network:         network,
 			Logger:          logger,

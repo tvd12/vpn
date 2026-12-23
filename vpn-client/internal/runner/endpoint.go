@@ -13,32 +13,53 @@ const (
 	endpointTypeStun  = "STUN"
 )
 
-func chooseEndpoint(endpoints []api.Endpoint, localNetworks []netinfo.LocalNetwork) string {
+func orderedEndpoints(endpoints []api.Endpoint, localNetworks []netinfo.LocalNetwork) []string {
+	answer := make([]string, 0, len(endpoints))
+	seen := map[string]bool{}
+	add := func(endpoint api.Endpoint) {
+		value := joinEndpoint(endpoint)
+		if !seen[value] {
+			seen[value] = true
+			answer = append(answer, value)
+		}
+	}
 	for _, endpoint := range endpoints {
-		if endpoint.EndpointType != endpointTypeLocal {
-			continue
-		}
-		ip := net.ParseIP(endpoint.Address)
-		if ip == nil {
-			continue
-		}
-		for _, local := range localNetworks {
-			if local.Network.Contains(ip) && !local.Address.Equal(ip) {
-				return joinEndpoint(endpoint)
-			}
+		if endpoint.EndpointType == endpointTypeLocal && isOnSameLan(endpoint.Address, localNetworks) {
+			add(endpoint)
 		}
 	}
 	for _, endpoint := range endpoints {
 		if endpoint.EndpointType == endpointTypeStun {
-			return joinEndpoint(endpoint)
+			add(endpoint)
 		}
 	}
 	for _, endpoint := range endpoints {
 		if endpoint.EndpointType == endpointTypeLocal {
-			return joinEndpoint(endpoint)
+			add(endpoint)
 		}
 	}
-	return ""
+	return answer
+}
+
+func chooseEndpoint(endpoints []api.Endpoint, localNetworks []netinfo.LocalNetwork) string {
+	ordered := orderedEndpoints(endpoints, localNetworks)
+	if len(ordered) == 0 {
+		return ""
+	}
+	return ordered[0]
+}
+
+func isOnSameLan(address string, localNetworks []netinfo.LocalNetwork) bool {
+	ip := net.ParseIP(address)
+	if ip == nil {
+		return false
+	}
+	for _, local := range localNetworks {
+		if local.Network.Contains(ip) && !local.Address.Equal(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 func joinEndpoint(endpoint api.Endpoint) string {

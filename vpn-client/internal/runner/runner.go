@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/netip"
 	"time"
 
 	"vpn-client/internal/api"
@@ -15,10 +16,13 @@ import (
 )
 
 const (
-	statusActive       = "ACTIVE"
-	minPollInterval    = 5 * time.Second
-	maxLocalEndpoints  = 8
-	unknownPeerVersion = int64(-1)
+	statusActive        = "ACTIVE"
+	minPollInterval     = 5 * time.Second
+	maxLocalEndpoints   = 8
+	unknownPeerVersion  = int64(-1)
+	stunTimeout         = 5 * time.Second
+	staleHandshakeAfter = 3 * time.Minute
+	endpointTryDuration = 20 * time.Second
 )
 
 var (
@@ -31,35 +35,54 @@ type AgentAPI interface {
 	Peers(ctx context.Context, deviceToken string, knownVersion int64) (*api.PeersResponse, error)
 }
 
-type PeerApplier interface {
+type Tunnel interface {
 	ApplyPeers(peers []wg.Peer) error
+	SetInboundRules(rules map[string][]string)
+	DiscoverPublicEndpoint(ctx context.Context, servers []string) (netip.AddrPort, error)
+	LastHandshakes() (map[wgkey.Key]time.Time, error)
 }
 
 type Options struct {
 	DeviceToken     string
 	ListenPort      int
 	PollInterval    time.Duration
+	StunServers     []string
 	TunnelInterface string
 	Network         *net.IPNet
 	LocalNetworks   func(excludeInterface string, excludeNetwork *net.IPNet) ([]netinfo.LocalNetwork, error)
 	OnStatusChanged func(status string)
+	Now             func() time.Time
 	Logger          *log.Logger
 }
 
-type Runner struct {
-	api          AgentAPI
-	tunnel       PeerApplier
-	options      Options
-	knownVersion int64
-	status       string
+type endpointState struct {
+	candidates []string
+	index      int
+	since      time.Time
 }
 
-func New(agentAPI AgentAPI, tunnel PeerApplier, options Options) *Runner {
+type Runner struct {
+	api            AgentAPI
+	tunnel         Tunnel
+	options        Options
+	knownVersion   int64
+	status         string
+	peers          []api.Peer
+	localNetworks  []netinfo.LocalNetwork
+	endpoints      map[string]*endpointState
+	publicEndpoint string
+	stunError      string
+}
+
+func New(agentAPI AgentAPI, tunnel Tunnel, options Options) *Runner {
 	if options.PollInterval < minPollInterval {
 		options.PollInterval = minPollInterval
 	}
 	if options.LocalNetworks == nil {
 		options.LocalNetworks = netinfo.LocalIPv4Networks
+	}
+	if options.Now == nil {
+		options.Now = time.Now
 	}
 	if options.Logger == nil {
 		options.Logger = log.Default()
@@ -69,6 +92,7 @@ func New(agentAPI AgentAPI, tunnel PeerApplier, options Options) *Runner {
 		tunnel:       tunnel,
 		options:      options,
 		knownVersion: unknownPeerVersion,
+		endpoints:    map[string]*endpointState{},
 	}
 }
 
@@ -78,7 +102,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	for {
 		if err := r.Sync(ctx); err != nil {
 			if errors.Is(err, ErrDeviceRevoked) || errors.Is(err, ErrDeviceDisabled) {
-				r.tunnel.ApplyPeers(nil)
+				r.dropPeers()
 				return err
 			}
 			r.options.Logger.Printf("sync failed, retry in %s: %v", r.options.PollInterval, err)
@@ -99,23 +123,28 @@ func (r *Runner) Sync(ctx context.Context) error {
 	if len(localNetworks) > maxLocalEndpoints {
 		localNetworks = localNetworks[:maxLocalEndpoints]
 	}
-	heartbeat, err := r.api.Heartbeat(ctx, r.options.DeviceToken, api.HeartbeatRequest{
-		Endpoints: localEndpoints(localNetworks, r.options.ListenPort),
-	})
+	r.localNetworks = localNetworks
+	endpoints := localEndpoints(localNetworks, r.options.ListenPort)
+	if public, ok := r.discoverPublicEndpoint(ctx); ok {
+		endpoints = append(endpoints, public)
+	}
+	heartbeat, err := r.api.Heartbeat(ctx, r.options.DeviceToken, api.HeartbeatRequest{Endpoints: endpoints})
 	if err != nil {
 		return toRunnerError(err)
 	}
 	r.updateStatus(heartbeat.Status)
 	if heartbeat.Status != statusActive {
 		if r.knownVersion != unknownPeerVersion {
-			if err := r.tunnel.ApplyPeers(nil); err != nil {
+			if err := r.dropPeers(); err != nil {
 				return err
 			}
-			r.knownVersion = unknownPeerVersion
 		}
 		return nil
 	}
 	if heartbeat.Version == r.knownVersion {
+		if r.rotateStaleEndpoints() {
+			return r.applyPeers()
+		}
 		return nil
 	}
 	answer, err := r.api.Peers(ctx, r.options.DeviceToken, r.knownVersion)
@@ -126,13 +155,128 @@ func (r *Runner) Sync(ctx context.Context) error {
 		r.knownVersion = answer.Version
 		return nil
 	}
-	peers := toTunnelPeers(answer.Peers, localNetworks, r.options.Logger)
+	r.peers = answer.Peers
+	r.refreshEndpointStates()
+	if err := r.applyPeers(); err != nil {
+		return err
+	}
+	r.knownVersion = answer.Version
+	r.options.Logger.Printf("applied %d peers (version %d)", len(r.peers), answer.Version)
+	return nil
+}
+
+func (r *Runner) discoverPublicEndpoint(ctx context.Context) (api.Endpoint, bool) {
+	if len(r.options.StunServers) == 0 {
+		return api.Endpoint{}, false
+	}
+	ctx, cancel := context.WithTimeout(ctx, stunTimeout)
+	defer cancel()
+	address, err := r.tunnel.DiscoverPublicEndpoint(ctx, r.options.StunServers)
+	if err != nil {
+		if r.stunError != err.Error() {
+			r.options.Logger.Printf("STUN failed, peers outside the LAN may not reach this machine: %v", err)
+		}
+		r.stunError = err.Error()
+		return api.Endpoint{}, false
+	}
+	r.stunError = ""
+	value := address.String()
+	if value != r.publicEndpoint {
+		r.options.Logger.Printf("public endpoint: %s", value)
+		r.publicEndpoint = value
+	}
+	return api.Endpoint{
+		EndpointType: endpointTypeStun,
+		Address:      address.Addr().Unmap().String(),
+		Port:         int(address.Port()),
+	}, true
+}
+
+func (r *Runner) refreshEndpointStates() {
+	now := r.options.Now()
+	next := make(map[string]*endpointState, len(r.peers))
+	for _, peer := range r.peers {
+		candidates := orderedEndpoints(peer.Endpoints, r.localNetworks)
+		state, found := r.endpoints[peer.PublicKey]
+		if !found || !sameStrings(state.candidates, candidates) {
+			state = &endpointState{candidates: candidates, since: now}
+		}
+		next[peer.PublicKey] = state
+	}
+	r.endpoints = next
+}
+
+func (r *Runner) rotateStaleEndpoints() bool {
+	handshakes, err := r.tunnel.LastHandshakes()
+	if err != nil {
+		return false
+	}
+	now := r.options.Now()
+	rotated := false
+	for _, peer := range r.peers {
+		state := r.endpoints[peer.PublicKey]
+		if state == nil || len(state.candidates) < 2 {
+			continue
+		}
+		key, err := wgkey.ParseKey(peer.PublicKey)
+		if err != nil {
+			continue
+		}
+		last := handshakes[key]
+		if !last.IsZero() && now.Sub(last) < staleHandshakeAfter {
+			state.since = now
+			continue
+		}
+		if now.Sub(state.since) < endpointTryDuration {
+			continue
+		}
+		state.index = (state.index + 1) % len(state.candidates)
+		state.since = now
+		rotated = true
+		r.options.Logger.Printf("no handshake with %s, trying %s", peer.Name, state.candidates[state.index])
+	}
+	return rotated
+}
+
+func (r *Runner) applyPeers() error {
+	rules := make(map[string][]string, len(r.peers))
+	peers := make([]wg.Peer, 0, len(r.peers))
+	for _, peer := range r.peers {
+		publicKey, err := wgkey.ParseKey(peer.PublicKey)
+		if err != nil {
+			r.options.Logger.Printf("skip peer %d (%s): %v", peer.DeviceID, peer.Name, err)
+			continue
+		}
+		allowed := make([]string, 0, len(peer.AllowedIps))
+		for _, value := range peer.AllowedIps {
+			if _, _, err := net.ParseCIDR(value); err == nil {
+				allowed = append(allowed, value)
+			}
+		}
+		if len(allowed) == 0 {
+			r.options.Logger.Printf("skip peer %d (%s): no allowed IPs", peer.DeviceID, peer.Name)
+			continue
+		}
+		endpoint := ""
+		if state := r.endpoints[peer.PublicKey]; state != nil && len(state.candidates) > 0 {
+			endpoint = state.candidates[state.index]
+		}
+		peers = append(peers, wg.Peer{PublicKey: publicKey, Endpoint: endpoint, AllowedIPs: allowed})
+		rules[peer.Ipv4Address] = peer.InboundPorts
+	}
+	r.tunnel.SetInboundRules(rules)
 	if err := r.tunnel.ApplyPeers(peers); err != nil {
 		return fmt.Errorf("can not apply the peers: %w", err)
 	}
-	r.knownVersion = answer.Version
-	r.options.Logger.Printf("applied %d peers (version %d)", len(peers), answer.Version)
 	return nil
+}
+
+func (r *Runner) dropPeers() error {
+	r.peers = nil
+	r.endpoints = map[string]*endpointState{}
+	r.knownVersion = unknownPeerVersion
+	r.tunnel.SetInboundRules(nil)
+	return r.tunnel.ApplyPeers(nil)
 }
 
 func (r *Runner) updateStatus(status string) {
@@ -148,31 +292,16 @@ func (r *Runner) updateStatus(status string) {
 	}
 }
 
-func toTunnelPeers(peers []api.Peer, localNetworks []netinfo.LocalNetwork, logger *log.Logger) []wg.Peer {
-	answer := make([]wg.Peer, 0, len(peers))
-	for _, peer := range peers {
-		publicKey, err := wgkey.ParseKey(peer.PublicKey)
-		if err != nil {
-			logger.Printf("skip peer %d (%s): %v", peer.DeviceID, peer.Name, err)
-			continue
-		}
-		allowed := make([]string, 0, len(peer.AllowedIps))
-		for _, value := range peer.AllowedIps {
-			if _, _, err := net.ParseCIDR(value); err == nil {
-				allowed = append(allowed, value)
-			}
-		}
-		if len(allowed) == 0 {
-			logger.Printf("skip peer %d (%s): no allowed IPs", peer.DeviceID, peer.Name)
-			continue
-		}
-		answer = append(answer, wg.Peer{
-			PublicKey:  publicKey,
-			Endpoint:   chooseEndpoint(peer.Endpoints, localNetworks),
-			AllowedIPs: allowed,
-		})
+func sameStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
 	}
-	return answer
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func toRunnerError(err error) error {

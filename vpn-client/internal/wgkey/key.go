@@ -49,6 +49,16 @@ func (k Key) Hex() string {
 	return hex.EncodeToString(k[:])
 }
 
+func ParseHex(value string) (Key, error) {
+	var key Key
+	decoded, err := hex.DecodeString(strings.TrimSpace(value))
+	if err != nil || len(decoded) != Size {
+		return key, errors.New("the key must be 64 hex characters")
+	}
+	copy(key[:], decoded)
+	return key, nil
+}
+
 func ParseKey(value string) (Key, error) {
 	var key Key
 	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(value))
