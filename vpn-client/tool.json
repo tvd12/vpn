@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "id": "vpn-client",
+  "name": "VPN Client",
+  "version": "0.0.1",
+  "icon": "network",
+  "author": "Young Monkeys",
+  "homepage": "https://ezyplatform.com",
+  "tagline": "vpn_client_tagline",
+  "summary": "vpn_client_summary",
+  "highlights": [
+    "vpn_client_highlight_wireguard",
+    "vpn_client_highlight_nat",
+    "vpn_client_highlight_rules",
+    "vpn_client_highlight_login",
+    "vpn_client_highlight_service"
+  ],
+  "permissions": [
+    "read_files",
+    "network",
+    "run_commands"
+  ],
+  "environment": [
+    "VPN_CLIENT_HOME",
+    "VPN_CLIENT_ENROLLMENT_KEY"
+  ],
+  "options": [
+    {
+      "name": "--offline",
+      "kind": "flag",
+      "description": "vpn_client_option_offline"
+    }
+  ],
+  "exitCodes": [
+    {
+      "code": 0,
+      "meaning": "vpn_client_exit_code_0"
+    },
+    {
+      "code": 1,
+      "meaning": "vpn_client_exit_code_1"
+    },
+    {
+      "code": 2,
+      "meaning": "vpn_client_exit_code_2"
+    },
+    {
+      "code": 3,
+      "meaning": "vpn_client_exit_code_3"
+    }
+  ],
+  "sampleOutput": "home:          /Library/Application Support/EzyPlatform VPN\nsite:          https://admin.example.com\nadmin login:   none\ntunnel:        up (process 812, udp port 48213)\nservice:       installed (/var/log/ezyplatform-vpn.log)\ndevice:        12 (My Mac)\nstatus:        ACTIVE\nsite check:    ok\naddress:       100.64.0.12\nnetwork:       100.64.0.0/10\nmtu:           1420\npoll interval: 15s\ndevice token:  valid until 2027-12-23 10:00\npublic key:    6r3cZ1o8W0r2...",
+  "ui": {
+    "mode": "form"
+  },
+  "messages": {
+    "en": {
+      "vpn_client_exit_code_0": "Done",
+      "vpn_client_exit_code_1": "Error",
+      "vpn_client_exit_code_2": "Invalid arguments",
+      "vpn_client_exit_code_3": "Not registered or not logged in, the token or enrollment key is rejected, or the device is revoked or disabled on the site",
+      "vpn_client_highlight_login": "Registers with EzyLogin CLI login in the browser or with an enrollment key for servers without a screen, only the public key leaves the machine",
+      "vpn_client_highlight_nat": "Finds its public address with STUN on the WireGuard port and connects machines behind NAT directly, without a relay",
+      "vpn_client_highlight_rules": "Reaches only the devices and ports that the access rules of the site allow, everything else is blocked",
+      "vpn_client_highlight_service": "Runs as a system service on Linux (systemd), macOS (launchd) and Windows, renews its device token and applies new settings by itself",
+      "vpn_client_highlight_wireguard": "Builds an encrypted WireGuard tunnel between the machines of your EzyPlatform site",
+      "vpn_client_option_offline": "Only show the state saved on this machine, do not ask the site",
+      "vpn_client_summary": "Joins this machine to the private network managed by the VPN plugin of an EzyPlatform site. Each machine gets an address in 100.64.0.0/10 and talks directly to the other machines over WireGuard, as the access rules of the site allow. This screen shows the state of the machine; run \"sudo vpn-client register\", \"sudo vpn-client install-service\" and the other commands in a terminal.",
+      "vpn_client_tagline": "Connect your machines with WireGuard through your EzyPlatform site"
+    },
+    "vi": {
+      "vpn_client_exit_code_0": "Xong",
+      "vpn_client_exit_code_1": "Lỗi",
+      "vpn_client_exit_code_2": "Tham số không hợp lệ",
+      "vpn_client_exit_code_3": "Chưa đăng ký hoặc chưa đăng nhập, token hoặc khoá đăng ký bị từ chối, hoặc thiết bị bị thu hồi hay bị tắt trên site",
+      "vpn_client_highlight_login": "Đăng ký bằng EzyLogin CLI login trên trình duyệt hoặc bằng khoá đăng ký cho máy chủ không có màn hình, chỉ khoá công khai rời khỏi máy",
+      "vpn_client_highlight_nat": "Tìm địa chỉ public bằng STUN trên chính cổng WireGuard và nối thẳng các máy nằm sau NAT, không cần relay",
+      "vpn_client_highlight_rules": "Chỉ tới được các thiết bị và cổng mà luật truy cập của site cho phép, còn lại đều bị chặn",
+      "vpn_client_highlight_service": "Chạy như service hệ thống trên Linux (systemd), macOS (launchd) và Windows, tự gia hạn device token và tự nhận cài đặt mới",
+      "vpn_client_highlight_wireguard": "Tạo đường hầm WireGuard mã hoá giữa các máy của site EzyPlatform",
+      "vpn_client_option_offline": "Chỉ hiện trạng thái lưu trên máy này, không hỏi site",
+      "vpn_client_summary": "Đưa máy này vào mạng riêng do plugin VPN của một site EzyPlatform quản lý. Mỗi máy nhận một địa chỉ trong dải 100.64.0.0/10 và nói chuyện trực tiếp với các máy khác qua WireGuard, theo luật truy cập của site. Màn hình này hiện trạng thái của máy; hãy chạy \"sudo vpn-client register\", \"sudo vpn-client install-service\" và các lệnh khác trong terminal.",
+      "vpn_client_tagline": "Nối các máy của bạn bằng WireGuard qua site EzyPlatform"
+    }
+  }
+}

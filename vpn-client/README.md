@@ -11,7 +11,7 @@ The client of the `vpn` plugin: a Go program (one static binary, WireGuard from 
 - `sudo vpn-client down`: stops the running `up` (pid file `vpn-client.pid`).
 - `sudo vpn-client rotate-key`: replaces the WireGuard key. When `up` runs, it leaves a `rotate-key.request` file that the running client handles at its next sync; otherwise it changes the key directly. The new key is kept in `private.key.new` until the site accepts it (`PUT /vpn/api/v1/agent/key`).
 - While `up` runs, the device token is renewed (`POST /vpn/api/v1/agent/token/renew`) when a third of its lifetime is left, and new settings from the heartbeat (poll interval, STUN servers, MTU after a restart) are saved to `config.json`.
-- `sudo vpn-client install-service [--no-start]`: copies the program to `/usr/local/bin/vpn-client` (Linux, macOS) or `%ProgramFiles%\EzyPlatform VPN\vpn-client.exe` with `wintun.dll` (Windows, run as administrator), then installs and starts `vpn-client up --service` as a system service: the systemd unit `ezyplatform-vpn` (logs: `journalctl -u ezyplatform-vpn -f`), the launchd daemon `org.youngmonkeys.ezyplatform-vpn` (logs: `/var/log/ezyplatform-vpn.log`) or the Windows service `EzyPlatformVPN` (logs: `vpn-client.log` in the config folder). The service starts with the system and restarts after a failure; a revoked or disabled device stops it without restart. Running it again with a newer program upgrades the installed one.
+- `sudo vpn-client install-service [--no-start]`: copies the program to `/usr/local/bin/vpn-client` (Linux, macOS) or `%ProgramFiles%\EzyPlatform VPN\vpn-client.exe` (Windows, run as administrator), then installs and starts `vpn-client up --service` as a system service: the systemd unit `ezyplatform-vpn` (logs: `journalctl -u ezyplatform-vpn -f`), the launchd daemon `org.youngmonkeys.ezyplatform-vpn` (logs: `/var/log/ezyplatform-vpn.log`) or the Windows service `EzyPlatformVPN` (logs: `vpn-client.log` in the config folder). The service starts with the system and restarts after a failure; a revoked or disabled device stops it without restart. Running it again with a newer program upgrades the installed one.
 - `sudo vpn-client uninstall-service`: stops and removes the service, keeps the program and the config folder.
 - `vpn-client logout`: removes the admin token from this machine.
 
@@ -29,4 +29,4 @@ go test ./...
 ./build.sh
 ```
 
-Linux needs `iproute2` (`ip`) and `/dev/net/tun`. Windows needs `wintun.dll` (https://www.wintun.net) next to `vpn-client.exe`.
+Linux needs `iproute2` (`ip`) and `/dev/net/tun`. On Windows, `wintun.dll` 0.14.1 (https://www.wintun.net, Prebuilt Binaries License) is embedded in `vpn-client.exe` unchanged and written next to it with `wintun-LICENSE.txt` by `up` and `install-service`; `build.sh` downloads it and checks its sha256.

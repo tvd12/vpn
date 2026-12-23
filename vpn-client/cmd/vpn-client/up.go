@@ -10,6 +10,8 @@ import (
 	"log"
 	"math/big"
 	"net"
+	"os"
+	"path/filepath"
 	"time"
 
 	"vpn-client/internal/api"
@@ -18,6 +20,7 @@ import (
 	"vpn-client/internal/runner"
 	"vpn-client/internal/wg"
 	"vpn-client/internal/wgkey"
+	"vpn-client/internal/wintunfile"
 )
 
 const (
@@ -89,6 +92,10 @@ func startUp(ctx context.Context, verbose bool, stdout, stderr io.Writer) int {
 	logger := log.New(stdout, "", log.LstdFlags)
 	if cfg.ListenPort == 0 {
 		cfg.ListenPort = randomListenPort()
+	}
+	if err := ensureTunDriver(); err != nil {
+		fmt.Fprintln(stderr, err)
+		return exitError
 	}
 	tunnel, err := wg.Start(wg.Config{
 		PrivateKey:  privateKey,
@@ -220,4 +227,12 @@ func millisToTime(value int64) time.Time {
 		return time.Time{}
 	}
 	return time.UnixMilli(value)
+}
+
+func ensureTunDriver() error {
+	executable, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return wintunfile.Ensure(filepath.Dir(executable))
 }

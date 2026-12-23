@@ -3,13 +3,14 @@
 package main
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"time"
 
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
+
+	"vpn-client/internal/wintunfile"
 )
 
 const windowsServiceName = "EzyPlatformVPN"
@@ -23,7 +24,7 @@ func installedExecutablePath() string {
 }
 
 func extraInstallFiles() []string {
-	return []string{"wintun.dll"}
+	return nil
 }
 
 func serviceInstalled() bool {
@@ -41,8 +42,8 @@ func serviceInstalled() bool {
 }
 
 func installService(spec serviceSpec, start bool) error {
-	if _, err := os.Stat(filepath.Join(filepath.Dir(spec.executable), "wintun.dll")); err != nil {
-		return errors.New("wintun.dll is missing, put it next to vpn-client.exe (https://www.wintun.net) and run install-service again")
+	if err := wintunfile.Ensure(filepath.Dir(spec.executable)); err != nil {
+		return err
 	}
 	manager, err := mgr.Connect()
 	if err != nil {

@@ -1,3 +1,6 @@
 dist/
 /vpn-client
 /vpn-client.exe
+.cache/
+internal/wintunfile/wintun.dll
+internal/wintunfile/wintun-LICENSE.txt

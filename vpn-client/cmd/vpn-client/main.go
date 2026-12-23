@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 )
 
@@ -30,8 +31,7 @@ func main() {
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		printUsage(stderr)
-		return exitUsage
+		return runStatus(ctx, args, stdout, stderr)
 	}
 	switch args[0] {
 	case "login":
@@ -59,13 +59,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		printUsage(stdout)
 		return exitOK
 	}
+	if strings.HasPrefix(args[0], "-") {
+		return runStatus(ctx, args, stdout, stderr)
+	}
 	fmt.Fprintf(stderr, "unknown command: %s\n\n", args[0])
 	printUsage(stderr)
 	return exitUsage
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprint(w, `Usage: vpn-client <command> [options]
+	fmt.Fprint(w, `Usage: vpn-client [command] [options]
 
 Joins this machine to the private network (WireGuard) managed by an EzyPlatform site.
 
@@ -81,6 +84,7 @@ Commands:
   uninstall-service  stop and remove the system service
   version   print the version
 
+Without a command (or with only options), vpn-client runs "status".
 Run "vpn-client <command> -h" for the options of a command.
 
 Files are kept in /etc/ezyplatform-vpn (Linux), /Library/Application Support/EzyPlatform VPN
