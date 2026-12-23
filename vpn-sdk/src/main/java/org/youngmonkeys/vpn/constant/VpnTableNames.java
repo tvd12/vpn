@@ -18,5 +18,18 @@ package org.youngmonkeys.vpn.constant;
 
 public final class VpnTableNames {
 
+    public static final String TABLE_NAME_NETWORK =
+        "vpn_networks";
+    public static final String TABLE_NAME_DEVICE =
+        "vpn_devices";
+    public static final String TABLE_NAME_DEVICE_ENDPOINT =
+        "vpn_device_endpoints";
+    public static final String TABLE_NAME_DEVICE_TOKEN =
+        "vpn_device_tokens";
+    public static final String TABLE_NAME_ACCESS_RULE =
+        "vpn_access_rules";
+    public static final String TABLE_NAME_ENROLLMENT_KEY =
+        "vpn_enrollment_keys";
+
     private VpnTableNames() {}
 }

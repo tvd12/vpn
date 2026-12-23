@@ -19,10 +19,111 @@ package org.youngmonkeys.vpn.admin.converter;
 import com.tvd12.ezyfox.bean.annotation.EzySingleton;
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.ezyplatform.time.ClockProxy;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAccessRuleResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceEndpointResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnEnrollmentKeyResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnNetworkResponse;
+import org.youngmonkeys.vpn.model.VpnAccessRuleModel;
+import org.youngmonkeys.vpn.model.VpnDeviceEndpointModel;
+import org.youngmonkeys.vpn.model.VpnDeviceModel;
+import org.youngmonkeys.vpn.model.VpnEnrollmentKeyModel;
+import org.youngmonkeys.vpn.model.VpnNetworkModel;
 
 @EzySingleton
 @AllArgsConstructor
 public class AdminVpnModelToResponseConverter {
 
     private final ClockProxy clock;
+
+    public AdminVpnNetworkResponse toNetworkResponse(
+        VpnNetworkModel model
+    ) {
+        return AdminVpnNetworkResponse.builder()
+            .id(model.getId())
+            .name(model.getName())
+            .ipv4Cidr(model.getIpv4Cidr())
+            .ipv6Cidr(model.getIpv6Cidr())
+            .peerVersion(model.getPeerVersion())
+            .status(model.getStatus())
+            .createdAt(model.getCreatedAt())
+            .updatedAt(model.getUpdatedAt())
+            .build();
+    }
+
+    public AdminVpnDeviceResponse toDeviceResponse(
+        VpnDeviceModel model
+    ) {
+        return AdminVpnDeviceResponse.builder()
+            .id(model.getId())
+            .networkId(model.getNetworkId())
+            .ownerAdminId(model.getOwnerAdminId())
+            .name(model.getName())
+            .hostname(model.getHostname())
+            .os(model.getOs())
+            .agentVersion(model.getAgentVersion())
+            .publicKey(model.getPublicKey())
+            .ipv4Address(model.getIpv4Address())
+            .ipv6Address(model.getIpv6Address())
+            .tags(model.getTags())
+            .lastSeenAt(model.getLastSeenAt())
+            .keyUpdatedAt(model.getKeyUpdatedAt())
+            .status(model.getStatus())
+            .createdAt(model.getCreatedAt())
+            .updatedAt(model.getUpdatedAt())
+            .build();
+    }
+
+    public AdminVpnDeviceEndpointResponse toDeviceEndpointResponse(
+        VpnDeviceEndpointModel model
+    ) {
+        return AdminVpnDeviceEndpointResponse.builder()
+            .id(model.getId())
+            .deviceId(model.getDeviceId())
+            .endpointType(model.getEndpointType())
+            .address(model.getAddress())
+            .port(model.getPort())
+            .status(model.getStatus())
+            .createdAt(model.getCreatedAt())
+            .updatedAt(model.getUpdatedAt())
+            .build();
+    }
+
+    public AdminVpnAccessRuleResponse toAccessRuleResponse(
+        VpnAccessRuleModel model
+    ) {
+        return AdminVpnAccessRuleResponse.builder()
+            .id(model.getId())
+            .networkId(model.getNetworkId())
+            .name(model.getName())
+            .sourceType(model.getSourceType())
+            .sourceValue(model.getSourceValue())
+            .destinationType(model.getDestinationType())
+            .destinationValue(model.getDestinationValue())
+            .ports(model.getPorts())
+            .priority(model.getPriority())
+            .status(model.getStatus())
+            .createdAt(model.getCreatedAt())
+            .updatedAt(model.getUpdatedAt())
+            .build();
+    }
+
+    public AdminVpnEnrollmentKeyResponse toEnrollmentKeyResponse(
+        VpnEnrollmentKeyModel model
+    ) {
+        return AdminVpnEnrollmentKeyResponse.builder()
+            .id(model.getId())
+            .networkId(model.getNetworkId())
+            .name(model.getName())
+            .keyHash(model.getKeyHash())
+            .keyPrefix(model.getKeyPrefix())
+            .usageType(model.getUsageType())
+            .tags(model.getTags())
+            .usedCount(model.getUsedCount())
+            .expiredAt(model.getExpiredAt())
+            .status(model.getStatus())
+            .createdAt(model.getCreatedAt())
+            .updatedAt(model.getUpdatedAt())
+            .build();
+    }
 }

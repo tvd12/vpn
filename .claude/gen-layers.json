@@ -1,0 +1,5 @@
+{
+  "entityPrefix": "Vpn",
+  "tablePrefix": "vpn_",
+  "tableConstPrefix": "TABLE_NAME_"
+}

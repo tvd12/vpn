@@ -19,10 +19,91 @@ package org.youngmonkeys.vpn.admin.converter;
 import com.tvd12.ezyfox.bean.annotation.EzySingleton;
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.ezyplatform.time.ClockProxy;
+import org.youngmonkeys.vpn.admin.request.AdminSaveVpnAccessRuleRequest;
+import org.youngmonkeys.vpn.admin.request.AdminSaveVpnDeviceRequest;
+import org.youngmonkeys.vpn.admin.request.AdminSaveVpnEnrollmentKeyRequest;
+import org.youngmonkeys.vpn.admin.request.AdminSaveVpnNetworkRequest;
+import org.youngmonkeys.vpn.entity.VpnAccessRuleStatus;
+import org.youngmonkeys.vpn.entity.VpnDeviceStatus;
+import org.youngmonkeys.vpn.entity.VpnEnrollmentKeyStatus;
+import org.youngmonkeys.vpn.entity.VpnNetworkStatus;
+import org.youngmonkeys.vpn.model.SaveVpnAccessRuleModel;
+import org.youngmonkeys.vpn.model.SaveVpnDeviceModel;
+import org.youngmonkeys.vpn.model.SaveVpnEnrollmentKeyModel;
+import org.youngmonkeys.vpn.model.SaveVpnNetworkModel;
+
+import static com.tvd12.ezyfox.io.EzyStrings.isBlank;
+import static org.youngmonkeys.ezyplatform.util.StringConverters.trimOrNull;
 
 @EzySingleton
 @AllArgsConstructor
 public class AdminVpnRequestToModelConverter {
 
     private final ClockProxy clock;
+
+    public SaveVpnNetworkModel toSaveNetworkModel(
+        AdminSaveVpnNetworkRequest request
+    ) {
+        return SaveVpnNetworkModel.builder()
+            .name(trimOrNull(request.getName()))
+            .ipv4Cidr(trimOrNull(request.getIpv4Cidr()))
+            .ipv6Cidr(trimOrNull(request.getIpv6Cidr()))
+            .status(
+                isBlank(request.getStatus())
+                    ? VpnNetworkStatus.ACTIVE.toString()
+                    : request.getStatus().trim()
+            )
+            .build();
+    }
+
+    public SaveVpnDeviceModel toSaveDeviceModel(
+        AdminSaveVpnDeviceRequest request
+    ) {
+        return SaveVpnDeviceModel.builder()
+            .name(trimOrNull(request.getName()))
+            .tags(trimOrNull(request.getTags()))
+            .status(
+                isBlank(request.getStatus())
+                    ? VpnDeviceStatus.PENDING.toString()
+                    : request.getStatus().trim()
+            )
+            .build();
+    }
+
+    public SaveVpnAccessRuleModel toSaveAccessRuleModel(
+        AdminSaveVpnAccessRuleRequest request
+    ) {
+        return SaveVpnAccessRuleModel.builder()
+            .networkId(request.getNetworkId())
+            .name(trimOrNull(request.getName()))
+            .sourceType(trimOrNull(request.getSourceType()))
+            .sourceValue(trimOrNull(request.getSourceValue()))
+            .destinationType(trimOrNull(request.getDestinationType()))
+            .destinationValue(trimOrNull(request.getDestinationValue()))
+            .ports(trimOrNull(request.getPorts()))
+            .priority(request.getPriority())
+            .status(
+                isBlank(request.getStatus())
+                    ? VpnAccessRuleStatus.ACTIVE.toString()
+                    : request.getStatus().trim()
+            )
+            .build();
+    }
+
+    public SaveVpnEnrollmentKeyModel toSaveEnrollmentKeyModel(
+        AdminSaveVpnEnrollmentKeyRequest request
+    ) {
+        return SaveVpnEnrollmentKeyModel.builder()
+            .networkId(request.getNetworkId())
+            .name(trimOrNull(request.getName()))
+            .usageType(trimOrNull(request.getUsageType()))
+            .tags(trimOrNull(request.getTags()))
+            .expiredAt(request.getExpiredAt())
+            .status(
+                isBlank(request.getStatus())
+                    ? VpnEnrollmentKeyStatus.ACTIVE.toString()
+                    : request.getStatus().trim()
+            )
+            .build();
+    }
 }

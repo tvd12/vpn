@@ -18,9 +18,145 @@ package org.youngmonkeys.vpn.converter;
 
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.ezyplatform.time.ClockProxy;
+import org.youngmonkeys.vpn.entity.VpnAccessRule;
+import org.youngmonkeys.vpn.entity.VpnDevice;
+import org.youngmonkeys.vpn.entity.VpnDeviceEndpoint;
+import org.youngmonkeys.vpn.entity.VpnDeviceToken;
+import org.youngmonkeys.vpn.entity.VpnEnrollmentKey;
+import org.youngmonkeys.vpn.entity.VpnNetwork;
+import org.youngmonkeys.vpn.model.VpnAccessRuleModel;
+import org.youngmonkeys.vpn.model.VpnDeviceEndpointModel;
+import org.youngmonkeys.vpn.model.VpnDeviceModel;
+import org.youngmonkeys.vpn.model.VpnDeviceTokenModel;
+import org.youngmonkeys.vpn.model.VpnEnrollmentKeyModel;
+import org.youngmonkeys.vpn.model.VpnNetworkModel;
 
 @AllArgsConstructor
 public class VpnEntityToModelConverter {
 
     protected final ClockProxy clock;
+
+    public VpnNetworkModel toModel(
+        VpnNetwork entity
+    ) {
+        if (entity == null) {
+            return null;
+        }
+        return VpnNetworkModel.builder()
+            .id(entity.getId())
+            .name(entity.getName())
+            .ipv4Cidr(entity.getIpv4Cidr())
+            .ipv6Cidr(entity.getIpv6Cidr())
+            .peerVersion(entity.getPeerVersion())
+            .status(entity.getStatus())
+            .createdAt(toTimestamp(entity.getCreatedAt()))
+            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .build();
+    }
+
+    public VpnDeviceModel toModel(
+        VpnDevice entity
+    ) {
+        if (entity == null) {
+            return null;
+        }
+        return VpnDeviceModel.builder()
+            .id(entity.getId())
+            .networkId(entity.getNetworkId())
+            .ownerAdminId(entity.getOwnerAdminId())
+            .name(entity.getName())
+            .hostname(entity.getHostname())
+            .os(entity.getOs())
+            .agentVersion(entity.getAgentVersion())
+            .publicKey(entity.getPublicKey())
+            .ipv4Address(entity.getIpv4Address())
+            .ipv6Address(entity.getIpv6Address())
+            .tags(entity.getTags())
+            .lastSeenAt(toTimestamp(entity.getLastSeenAt()))
+            .keyUpdatedAt(toTimestamp(entity.getKeyUpdatedAt()))
+            .status(entity.getStatus())
+            .createdAt(toTimestamp(entity.getCreatedAt()))
+            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .build();
+    }
+
+    public VpnDeviceEndpointModel toModel(
+        VpnDeviceEndpoint entity
+    ) {
+        if (entity == null) {
+            return null;
+        }
+        return VpnDeviceEndpointModel.builder()
+            .id(entity.getId())
+            .deviceId(entity.getDeviceId())
+            .endpointType(entity.getEndpointType())
+            .address(entity.getAddress())
+            .port(entity.getPort())
+            .status(entity.getStatus())
+            .createdAt(toTimestamp(entity.getCreatedAt()))
+            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .build();
+    }
+
+    public VpnDeviceTokenModel toModel(
+        VpnDeviceToken entity
+    ) {
+        if (entity == null) {
+            return null;
+        }
+        return VpnDeviceTokenModel.builder()
+            .id(entity.getId())
+            .deviceId(entity.getDeviceId())
+            .tokenHash(entity.getTokenHash())
+            .expiredAt(toTimestamp(entity.getExpiredAt()))
+            .lastUsedAt(toTimestamp(entity.getLastUsedAt()))
+            .status(entity.getStatus())
+            .createdAt(toTimestamp(entity.getCreatedAt()))
+            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .build();
+    }
+
+    public VpnAccessRuleModel toModel(
+        VpnAccessRule entity
+    ) {
+        if (entity == null) {
+            return null;
+        }
+        return VpnAccessRuleModel.builder()
+            .id(entity.getId())
+            .networkId(entity.getNetworkId())
+            .name(entity.getName())
+            .sourceType(entity.getSourceType())
+            .sourceValue(entity.getSourceValue())
+            .destinationType(entity.getDestinationType())
+            .destinationValue(entity.getDestinationValue())
+            .ports(entity.getPorts())
+            .priority(entity.getPriority())
+            .status(entity.getStatus())
+            .createdAt(toTimestamp(entity.getCreatedAt()))
+            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .build();
+    }
+
+    public VpnEnrollmentKeyModel toModel(
+        VpnEnrollmentKey entity
+    ) {
+        if (entity == null) {
+            return null;
+        }
+        return VpnEnrollmentKeyModel.builder()
+            .id(entity.getId())
+            .networkId(entity.getNetworkId())
+            .name(entity.getName())
+            .keyHash(entity.getKeyHash())
+            .keyPrefix(entity.getKeyPrefix())
+            .usageType(entity.getUsageType())
+            .tags(entity.getTags())
+            .usedCount(entity.getUsedCount())
+            .expiredAt(toTimestamp(entity.getExpiredAt()))
+            .status(entity.getStatus())
+            .createdAt(toTimestamp(entity.getCreatedAt()))
+            .updatedAt(toTimestamp(entity.getUpdatedAt()))
+            .build();
+    }
 }

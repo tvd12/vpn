@@ -1,6 +1,6 @@
 # Plan: VPN mesh (2 máy thông nhau qua WireGuard, EzyPlatform điều phối)
 
-Trạng thái (2026-12-23): đã dựng khung project `vpn` (pom gốc, `vpn-sdk`, `vpn-admin-plugin`, converters nền, menu gốc, i18n gốc, startup test), chưa build. Các quyết định ở mục 2 là đề xuất, đang chờ user chốt (các mục đánh dấu "chờ chốt"). Chưa làm bước code nào, chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/vpn.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
+Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1 xong phần code (6 bảng và các lớp dữ liệu), chưa build/test. Tiếp theo là bước 2 (pagination và index appender). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/vpn.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
 
 ## 1. Bối cảnh
 
@@ -13,10 +13,10 @@ Trạng thái (2026-12-23): đã dựng khung project `vpn` (pom gốc, `vpn-sdk
   4. Trao đổi endpoint (IP:port public) giữa các máy.
 - Dữ liệu đi thẳng giữa 2 máy (P2P) sau khi đục được NAT. Nếu NAT đối xứng (symmetric NAT, hay gặp trên 4G hoặc mạng công ty) thì không đục được và cần relay. Relay để sang giai đoạn 2.
 
-## 2. Quyết định (đề xuất, chờ chốt)
+## 2. Quyết định đã chốt
 
-1. Thành phần của giai đoạn 1: `vpn-sdk`, `vpn-admin-plugin` và agent Go `vpn-agent`. Chưa làm socket plugin, web plugin hay relay. (chờ chốt)
-2. Người sở hữu thiết bị là admin. Admin đăng ký máy của mình hoặc tạo enrollment key cho server không có trình duyệt. Thiết bị của user thường (cần web plugin) để giai đoạn 2. (chờ chốt)
+1. Thành phần của giai đoạn 1: `vpn-sdk`, `vpn-admin-plugin` và agent Go `vpn-agent`. Chưa làm socket plugin, web plugin hay relay. (đã chốt 2026-12-23)
+2. Người sở hữu thiết bị là admin. Admin đăng ký máy của mình hoặc tạo enrollment key cho server không có trình duyệt. Thiết bị của user thường (cần web plugin) để giai đoạn 2. (đã chốt 2026-12-23)
 3. Giao thức đường hầm là WireGuard. Agent dùng thư viện `golang.zx2c4.com/wireguard` (wireguard-go, chạy userspace, có TUN) và `wgctrl`. Không tự cài đặt phần mã hoá.
 4. Signaling dùng HTTP:
    - Agent gọi API của admin plugin bằng device token.
@@ -28,7 +28,7 @@ Trạng thái (2026-12-23): đã dựng khung project `vpn` (pom gốc, `vpn-sdk
 6. Private key sinh ra trên máy và không bao giờ rời khỏi máy. Server chỉ giữ public key.
 7. Phân quyền mặc định là chặn hết (deny). Admin tạo luật theo tag hoặc theo thiết bị. Server chỉ trả về cho mỗi máy những peer mà máy đó được phép thấy.
 8. Thiết bị mới ở trạng thái `PENDING` cho tới khi admin duyệt, nếu setting `vpn_require_device_approval = true`. Thiết bị đăng ký bằng enrollment key được duyệt sẵn.
-9. Tên project là `vpn`, package `org.youngmonkeys.vpn`, tiền tố lớp `Vpn`, bảng `vpn_*`. (chờ chốt: giữ `vpn` hay đổi `ezyvpn`)
+9. Tên project là `vpn`, package `org.youngmonkeys.vpn`, tiền tố lớp `Vpn`, bảng `vpn_*`. (đã chốt 2026-12-23: giữ tên `vpn`)
 10. Agent Go nằm ngay trong project này, ở `vpn/vpn-agent` (Go module riêng, không đưa vào `ezyplatform-apps/tools`). Relay giai đoạn 2 cũng để ở đây (`vpn/vpn-relay`). Phát hành lên chợ dạng TOOL. (đã chốt 2026-12-23)
 
 ## 3. Chuẩn và RFC phải theo
@@ -99,7 +99,7 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 
 ## 7. Dữ liệu (`vpn.sql`)
 
-- `vpn_networks`: `id`, `name`, `ipv4_cidr` (`100.64.0.0/10`), `ipv6_cidr`, `status`, `created_at`, `updated_at`. UNIQUE (`name`).
+- `vpn_networks`: `id`, `name`, `ipv4_cidr` (`100.64.0.0/10`), `ipv6_cidr`, `peer_version`, `status`, `created_at`, `updated_at`. UNIQUE (`name`).
 - `vpn_devices`:
   - Cột: `id`, `network_id`, `owner_admin_id`, `name`, `hostname`, `os`, `agent_version`, `public_key` (varchar 64), `ipv4_address`, `ipv6_address`, `tags` (varchar, ngăn bằng dấu phẩy), `status`, `last_seen_at`, `key_updated_at`, `created_at`, `updated_at`.
   - Ràng buộc: UNIQUE (`public_key`), UNIQUE (`network_id`, `ipv4_address`).
@@ -107,8 +107,8 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 - `vpn_device_endpoints`: `id`, `device_id`, `endpoint_type`, `address` (varchar 100), `port`, `status`, `created_at`, `updated_at`. UNIQUE (`device_id`, `endpoint_type`, `address`, `port`).
 - `vpn_device_tokens`: `id`, `device_id`, `token_hash`, `status`, `expired_at`, `last_used_at`, `created_at`, `updated_at`. UNIQUE (`token_hash`), index (`device_id`, `status`).
 - `vpn_access_rules`: `id`, `network_id`, `source_type`, `source_value`, `destination_type`, `destination_value`, `ports` (varchar, `*` hoặc `22,443`), `priority`, `status`, `created_at`, `updated_at`. Index (`network_id`, `status`, `priority`).
-- `vpn_enrollment_keys`: `id`, `network_id`, `name`, `key_hash`, `key_prefix` (để hiển thị), `reusable`, `tags`, `used_count`, `expired_at`, `status`, `created_at`, `updated_at`. UNIQUE (`key_hash`).
-- `vpn_network_versions` hoặc cột `peer_version` trên `vpn_networks`: tăng mỗi khi thiết bị, endpoint hoặc luật thay đổi, để agent long-poll biết có gì mới. Chốt ở bước 5.
+- `vpn_enrollment_keys`: `id`, `network_id`, `name`, `key_hash`, `key_prefix` (để hiển thị), `usage_type` (`ONE_TIME`/`REUSABLE`, enum `VpnEnrollmentKeyUsageType`), `tags`, `used_count`, `expired_at`, `status`, `created_at`, `updated_at`. UNIQUE (`key_hash`).
+- Cột `peer_version` trên `vpn_networks`: tăng mỗi khi thiết bị, endpoint hoặc luật thay đổi, để agent long-poll biết có gì mới.
 
 ## 8. Service chung trong SDK
 
@@ -198,3 +198,17 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 - Đã tạo sẵn `VpnTableNames`, `VpnEntityToModelConverter`, `VpnModelToEntityConverter` (SDK) và `AdminVpnEntityToModelConverter`, `AdminVpnModelToEntityConverter`, `AdminVpnModelToResponseConverter`, `AdminVpnRequestToModelConverter` (admin), còn rỗng, để `ezyplatform-gen-layers` vá vào.
 - `menus.properties` mới có `top.vpn`; i18n mới có key `vpn`.
 - Chưa `git init`.
+
+### Bước 1 (2026-12-23): xong phần code, chưa build/test
+
+- Sinh bằng `ezyplatform-gen-layers`, cấu hình ở `.claude/gen-layers.json` (`entityPrefix: Vpn`, `tablePrefix: vpn_`, `tableConstPrefix: TABLE_NAME_`), vì `VpnTableNames` lúc đầu rỗng nên script không tự nhận được. Spec để ở scratchpad, không lưu.
+- 6 bảng trong `vpn-admin-plugin/src/main/resources/scripts/vpn.sql`: `vpn_networks`, `vpn_devices`, `vpn_device_endpoints`, `vpn_device_tokens`, `vpn_access_rules`, `vpn_enrollment_keys`. Mỗi bảng có entity, enum status, model, Save model, repository và service ở SDK và admin, cùng các hàm trong các converter dùng chung.
+- Enum thêm: `VpnEndpointType`, `VpnAccessRuleTargetType` (dùng chung cho `source_type` và `destination_type`), `VpnEnrollmentKeyUsageType`.
+- Request/response:
+  - Không có request admin cho `DeviceEndpoint` (agent ghi) và `DeviceToken`.
+  - `DeviceToken` không có response, vì không bao giờ trả hash ra ngoài.
+  - Save request của `Device` chỉ có `name` và `tags`, vì admin chỉ sửa 2 trường này. Đăng ký thiết bị đi qua service riêng ở bước 6.
+  - Save request của `EnrollmentKey` không có `keyHash`/`keyPrefix`; service sinh khoá ở bước 2/3.
+- Gotcha: generator đổi `ipv4Cidr` thành `ipv_4_cidr`. Đã sửa tay thành `ipv4_cidr`, `ipv6_cidr`, `ipv4_address`, `ipv6_address` ở cả SQL và `@Column`. Thêm field có số thì phải kiểm lại.
+- `ports` mặc định là `''` trong SQL. Ở bước 3/7, validator hoặc converter phải đổi rỗng thành `*` (mọi port).
+- Bước sau cần thêm query theo index: thiết bị theo (`network_id`, `status`), token theo `token_hash`, luật theo (`network_id`, `status`, `priority`).
