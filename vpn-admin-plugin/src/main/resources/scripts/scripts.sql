@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS `vpn_networks` (
 CREATE TABLE IF NOT EXISTS `vpn_devices` (
     `id` bigint unsigned NOT NULL AUTO_INCREMENT,
     `network_id` bigint unsigned NOT NULL DEFAULT 0,
-    `owner_admin_id` bigint unsigned NOT NULL DEFAULT 0,
+    `owner_type` varchar(120) COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
+    `owner_id` bigint unsigned NOT NULL DEFAULT 0,
     `name` varchar(120) COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT '',
     `hostname` varchar(255) COLLATE utf8mb4_unicode_520_ci NULL,
     `os` varchar(50) COLLATE utf8mb4_unicode_520_ci NULL,
@@ -48,7 +49,7 @@ CREATE TABLE IF NOT EXISTS `vpn_devices` (
     UNIQUE KEY `key_public_key` (`public_key`),
     UNIQUE KEY `key_network_id_ipv4_address` (`network_id`, `ipv4_address`),
     INDEX `index_network_id_status_id` (`network_id`, `status`, `id`),
-    INDEX `index_owner_admin_id_status_id` (`owner_admin_id`, `status`, `id`)
+    INDEX `index_owner_type_owner_id_status_id` (`owner_type`, `owner_id`, `status`, `id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE IF NOT EXISTS `vpn_device_endpoints` (

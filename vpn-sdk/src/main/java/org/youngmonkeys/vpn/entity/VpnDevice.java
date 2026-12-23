@@ -43,8 +43,11 @@ public class VpnDevice {
     @Column(name = "network_id")
     private long networkId;
 
-    @Column(name = "owner_admin_id")
-    private long ownerAdminId;
+    @Column(name = "owner_type")
+    private String ownerType;
+
+    @Column(name = "owner_id")
+    private long ownerId;
 
     private String name;
 

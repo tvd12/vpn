@@ -1,6 +1,6 @@
 # Plan: VPN mesh (2 máy thông nhau qua WireGuard, EzyPlatform điều phối)
 
-Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1 xong phần code (6 bảng và các lớp dữ liệu), chưa build/test. Tiếp theo là bước 2 (pagination và index appender). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/vpn.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
+Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1 xong phần code (6 bảng và các lớp dữ liệu), chưa build/test. Tiếp theo là bước 2 (pagination và index appender). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
 
 ## 1. Bối cảnh
 
@@ -97,13 +97,13 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
   - App Mac/iOS dùng `NEPacketTunnelProvider` và WireGuardKit, gọi cùng agent API.
   - `vpn-relay`.
 
-## 7. Dữ liệu (`vpn.sql`)
+## 7. Dữ liệu (`scripts.sql`)
 
 - `vpn_networks`: `id`, `name`, `ipv4_cidr` (`100.64.0.0/10`), `ipv6_cidr`, `peer_version`, `status`, `created_at`, `updated_at`. UNIQUE (`name`).
 - `vpn_devices`:
-  - Cột: `id`, `network_id`, `owner_admin_id`, `name`, `hostname`, `os`, `agent_version`, `public_key` (varchar 64), `ipv4_address`, `ipv6_address`, `tags` (varchar, ngăn bằng dấu phẩy), `status`, `last_seen_at`, `key_updated_at`, `created_at`, `updated_at`.
+  - Cột: `id`, `network_id`, `owner_type` (tên bảng của chủ sở hữu: bảng admin ở giai đoạn 1, bảng user ở giai đoạn 2), `owner_id`, `name`, `hostname`, `os`, `agent_version`, `public_key` (varchar 64), `ipv4_address`, `ipv6_address`, `tags` (varchar, ngăn bằng dấu phẩy), `status`, `last_seen_at`, `key_updated_at`, `created_at`, `updated_at`.
   - Ràng buộc: UNIQUE (`public_key`), UNIQUE (`network_id`, `ipv4_address`).
-  - Index: (`network_id`, `status`), (`owner_admin_id`).
+  - Index: (`network_id`, `status`, `id`), (`owner_type`, `owner_id`, `status`, `id`).
 - `vpn_device_endpoints`: `id`, `device_id`, `endpoint_type`, `address` (varchar 100), `port`, `status`, `created_at`, `updated_at`. UNIQUE (`device_id`, `endpoint_type`, `address`, `port`).
 - `vpn_device_tokens`: `id`, `device_id`, `token_hash`, `status`, `expired_at`, `last_used_at`, `created_at`, `updated_at`. UNIQUE (`token_hash`), index (`device_id`, `status`).
 - `vpn_access_rules`: `id`, `network_id`, `source_type`, `source_value`, `destination_type`, `destination_value`, `ports` (varchar, `*` hoặc `22,443`), `priority`, `status`, `created_at`, `updated_at`. Index (`network_id`, `status`, `priority`).
@@ -144,7 +144,7 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 
 ### 12.1 Dựng khung
 
-1. Viết `vpn.sql` và sinh lớp dữ liệu cho mọi bảng (`ezyplatform-gen-layers`).
+1. Viết `scripts.sql` và sinh lớp dữ liệu cho mọi bảng (`ezyplatform-gen-layers`).
 2. Sinh pagination cho thiết bị, luật truy cập, enrollment key (`ezyplatform-pagination`) và index appender cho thiết bị (`ezyplatform-keyword-suggest`).
 3. Sinh màn admin (`ezyplatform-gen-admin-screens`), menu, i18n en/vi.
 4. Làm màn settings (mục 5).
@@ -202,7 +202,7 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 ### Bước 1 (2026-12-23): xong phần code, chưa build/test
 
 - Sinh bằng `ezyplatform-gen-layers`, cấu hình ở `.claude/gen-layers.json` (`entityPrefix: Vpn`, `tablePrefix: vpn_`, `tableConstPrefix: TABLE_NAME_`), vì `VpnTableNames` lúc đầu rỗng nên script không tự nhận được. Spec để ở scratchpad, không lưu.
-- 6 bảng trong `vpn-admin-plugin/src/main/resources/scripts/vpn.sql`: `vpn_networks`, `vpn_devices`, `vpn_device_endpoints`, `vpn_device_tokens`, `vpn_access_rules`, `vpn_enrollment_keys`. Mỗi bảng có entity, enum status, model, Save model, repository và service ở SDK và admin, cùng các hàm trong các converter dùng chung.
+- 6 bảng trong `vpn-admin-plugin/src/main/resources/scripts/scripts.sql`: `vpn_networks`, `vpn_devices`, `vpn_device_endpoints`, `vpn_device_tokens`, `vpn_access_rules`, `vpn_enrollment_keys`. Mỗi bảng có entity, enum status, model, Save model, repository và service ở SDK và admin, cùng các hàm trong các converter dùng chung.
 - Enum thêm: `VpnEndpointType`, `VpnAccessRuleTargetType` (dùng chung cho `source_type` và `destination_type`), `VpnEnrollmentKeyUsageType`.
 - Request/response:
   - Không có request admin cho `DeviceEndpoint` (agent ghi) và `DeviceToken`.
@@ -211,4 +211,6 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
   - Save request của `EnrollmentKey` không có `keyHash`/`keyPrefix`; service sinh khoá ở bước 2/3.
 - Gotcha: generator đổi `ipv4Cidr` thành `ipv_4_cidr`. Đã sửa tay thành `ipv4_cidr`, `ipv6_cidr`, `ipv4_address`, `ipv6_address` ở cả SQL và `@Column`. Thêm field có số thì phải kiểm lại.
 - `ports` mặc định là `''` trong SQL. Ở bước 3/7, validator hoặc converter phải đổi rỗng thành `*` (mọi port).
+- Chủ sở hữu thiết bị theo quy tắc chung (như ezyiot): `owner_type` (varchar 120, tên bảng, ví dụ bảng admin) + `owner_id`, không dùng `owner_admin_id`. Nhờ vậy giai đoạn 2 thêm thiết bị của user mà không phải sửa bảng. `ownerType`/`ownerId` không có trong Save model, nên service đăng ký ở bước 6 phải tự set.
+- File SQL tên là `scripts.sql` (user yêu cầu), không phải `vpn.sql`.
 - Bước sau cần thêm query theo index: thiết bị theo (`network_id`, `status`), token theo `token_hash`, luật theo (`network_id`, `status`, `priority`).

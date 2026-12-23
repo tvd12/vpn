@@ -24,7 +24,8 @@ import lombok.Getter;
 public class AdminVpnDeviceResponse {
     private long id;
     private long networkId;
-    private long ownerAdminId;
+    private String ownerType;
+    private long ownerId;
     private String name;
     private String hostname;
     private String os;
