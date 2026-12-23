@@ -1,0 +1,237 @@
+<!--
+ ~ Copyright 2026 youngmonkeys.org
+ ~
+ ~ Licensed under the ezyplatform, Version 1.0.0 (the "License");
+ ~ you may not use this file except in compliance with the License.
+ ~ You may obtain a copy of the License at
+ ~
+ ~     https://youngmonkeys.org/licenses/ezyplatform-1.0.0.txt
+ ~
+ ~ Unless required by applicable law or agreed to in writing, software
+ ~ distributed under the License is distributed on an "AS IS" BASIS,
+ ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ ~ See the License for the specific language governing permissions and
+ ~ limitations under the License.
+-->
+
+<!DOCTYPE html>
+<html
+    xmlns:th="http://www.thymeleaf.org"
+    xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+    layout:decorate="~{ezyadmin}">
+<head>
+    <script>
+      var vpn = window.vpn || {};
+    </script>
+    <style>
+      .data-appender-label,
+      .data-appender-actions {
+        display: flex;
+        align-items: center;
+      }
+      .data-appender-actions {
+        flex-wrap: wrap;
+        gap: 0.25rem;
+      }
+      .data-appender-guide {
+        margin-top: 0.25rem;
+      }
+      .unit-suffix {
+        margin-inline-start: 0.5rem;
+        white-space: nowrap;
+      }
+      .code-input {
+        direction: ltr;
+        unicode-bidi: plaintext;
+        text-align: start;
+      }
+    </style>
+</head>
+<body>
+<div layout:fragment="content" class="row">
+    <div class="col-12">
+        <h3>[[#{search_index_settings}]]</h3>
+    </div>
+    <div class="col-md-3 col-5 data-appender-label">
+        <span>[[#{device_indexer}]]</span>
+    </div>
+    <div class="col-md-9 col-7 data-appender-actions">
+        <th:block th:replace="~{fragments/data-appender :: actions(dataAppenderName='vpn_devices_index')}" />
+    </div>
+    <div class="col-12 data-appender-guide">
+        <small class="text-muted">[[#{device_indexer_guide}]]</small>
+    </div>
+    <div class="col-12"><hr></div>
+    <div class="col-12">
+        <strong class="text-info">[[#{save_setting_hot_key_guide}]]</strong>
+    </div>
+    <div class="col-md-12">
+        <form id="updateSettingsForm" onsubmit="return false;">
+            <hr><h3>[[#{device_settings}]]</h3>
+            <div class="form-group row">
+                <label for="requireDeviceApproval" class="col-sm-3 col-form-label">[[#{require_device_approval}]]</label>
+                <div class="col-lg-7 col-md-6 d-flex align-items-center">
+                    <input type="checkbox" name="requireDeviceApproval" id="requireDeviceApproval" class="wh-1rem"
+                           th:checked="${requireDeviceApproval}">
+                </div>
+                <label id="requireDeviceApprovalErrorLabel" class="col-lg-2 col-md-3 col-form-label text-danger d-none" for="requireDeviceApproval">
+                    <i class="far fa-times-circle"></i> <span id="requireDeviceApprovalError">[[#{invalid}]]</span>
+                </label>
+                <div class="col-12 col-sm-9 offset-sm-3 col-md-6 col-lg-7">
+                    <small class="text-muted">[[#{require_device_approval_guide}]]</small>
+                </div>
+            </div>
+            <div class="form-group row">
+                <label for="deviceOfflineAfterSeconds" class="col-sm-3 col-form-label">[[#{device_offline_after_seconds}]]</label>
+                <div class="col-lg-7 col-md-6">
+                    <div class="d-flex align-items-center">
+                        <input type="text" name="deviceOfflineAfterSeconds" id="deviceOfflineAfterSeconds" class="form-control" inputmode="numeric"
+                               th:placeholder="#{device_offline_after_seconds}"
+                               th:value="${deviceOfflineAfterSeconds}">
+                        <span class="unit-suffix">[[#{seconds}]]</span>
+                    </div>
+                </div>
+                <label id="deviceOfflineAfterSecondsErrorLabel" class="col-lg-2 col-md-3 col-form-label text-danger d-none" for="deviceOfflineAfterSeconds">
+                    <i class="far fa-times-circle"></i> <span id="deviceOfflineAfterSecondsError">[[#{invalid}]]</span>
+                </label>
+                <div class="col-12 col-sm-9 offset-sm-3 col-md-6 col-lg-7">
+                    <small class="text-muted">[[#{device_offline_after_seconds_guide}]]</small>
+                </div>
+            </div>
+            <div class="form-group row">
+                <label for="deviceTokenExpirationDays" class="col-sm-3 col-form-label">[[#{device_token_expiration_days}]]</label>
+                <div class="col-lg-7 col-md-6">
+                    <div class="d-flex align-items-center">
+                        <input type="text" name="deviceTokenExpirationDays" id="deviceTokenExpirationDays" class="form-control" inputmode="numeric"
+                               th:placeholder="#{device_token_expiration_days}"
+                               th:value="${deviceTokenExpirationDays}">
+                        <span class="unit-suffix">[[#{day_s}]]</span>
+                    </div>
+                </div>
+                <label id="deviceTokenExpirationDaysErrorLabel" class="col-lg-2 col-md-3 col-form-label text-danger d-none" for="deviceTokenExpirationDays">
+                    <i class="far fa-times-circle"></i> <span id="deviceTokenExpirationDaysError">[[#{invalid}]]</span>
+                </label>
+                <div class="col-12 col-sm-9 offset-sm-3 col-md-6 col-lg-7">
+                    <small class="text-muted">[[#{device_token_expiration_days_guide}]]</small>
+                </div>
+            </div>
+            <hr><h3>[[#{connection_settings}]]</h3>
+            <div class="form-group row">
+                <label for="pollIntervalSeconds" class="col-sm-3 col-form-label">[[#{poll_interval_seconds}]]</label>
+                <div class="col-lg-7 col-md-6">
+                    <div class="d-flex align-items-center">
+                        <input type="text" name="pollIntervalSeconds" id="pollIntervalSeconds" class="form-control" inputmode="numeric"
+                               th:placeholder="#{poll_interval_seconds}"
+                               th:value="${pollIntervalSeconds}">
+                        <span class="unit-suffix">[[#{seconds}]]</span>
+                    </div>
+                </div>
+                <label id="pollIntervalSecondsErrorLabel" class="col-lg-2 col-md-3 col-form-label text-danger d-none" for="pollIntervalSeconds">
+                    <i class="far fa-times-circle"></i> <span id="pollIntervalSecondsError">[[#{invalid}]]</span>
+                </label>
+                <div class="col-12 col-sm-9 offset-sm-3 col-md-6 col-lg-7">
+                    <small class="text-muted">[[#{poll_interval_seconds_guide}]]</small>
+                </div>
+            </div>
+            <div class="form-group row">
+                <label for="stunServers" class="col-sm-3 col-form-label">[[#{stun_servers}]]</label>
+                <div class="col-lg-7 col-md-6">
+                    <textarea name="stunServers" id="stunServers" class="form-control" dir="auto"
+                              rows="3" th:placeholder="#{example} + ': stun.cloudflare.com:3478,stun.l.google.com:19302'">[[${#strings.listJoin(stunServers, ',')}]]</textarea>
+                </div>
+                <label id="stunServersErrorLabel" class="col-lg-2 col-md-3 col-form-label text-danger d-none" for="stunServers">
+                    <i class="far fa-times-circle"></i> <span id="stunServersError">[[#{invalid}]]</span>
+                </label>
+                <div class="col-12 col-sm-9 offset-sm-3 col-md-6 col-lg-7">
+                    <small class="text-muted">[[#{stun_servers_guide}]]</small>
+                </div>
+            </div>
+            <div class="form-group row">
+                <label for="tunMtu" class="col-sm-3 col-form-label">[[#{tun_mtu}]]</label>
+                <div class="col-lg-7 col-md-6">
+                    <input type="text" name="tunMtu" id="tunMtu" class="form-control" inputmode="numeric"
+                           th:placeholder="#{tun_mtu}"
+                           th:value="${tunMtu}">
+                </div>
+                <label id="tunMtuErrorLabel" class="col-lg-2 col-md-3 col-form-label text-danger d-none" for="tunMtu">
+                    <i class="far fa-times-circle"></i> <span id="tunMtuError">[[#{invalid}]]</span>
+                </label>
+                <div class="col-12 col-sm-9 offset-sm-3 col-md-6 col-lg-7">
+                    <small class="text-muted">[[#{tun_mtu_guide}]]</small>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-3"></div>
+                <div class="col-md-2 mb-2">
+                    <button type="button" class="btn btn-primary btn-block"
+                            id="saveSettingsButton"
+                            onclick="vpn.updateSettings();">
+                        [[#{save}]]
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<th:block layout:fragment="modals">
+    <th:block th:replace="~{fragments/data-appender :: modals}" />
+</th:block>
+<script layout:fragment="scripts" th:inline="javascript">
+/*<![CDATA[*/
+ezyadmin.messages.save_successfully = /*[[#{save_successfully}]]*/;
+/*]]>*/
+
+vpn.updateSettings = function() {
+    var formData = ezyadmin.formDataToObject('updateSettingsForm');
+    ['requireDeviceApproval'].forEach(name => {
+        formData[name] = $('#' + name).prop('checked');
+    });
+    ['stunServers'].forEach(name => {
+        var raw = formData[name] || '';
+        formData[name] = raw.split(',').map(e => e.trim()).filter(e => e);
+    });
+    $.ajax({
+        type: 'PUT',
+        url: '/vpn/api/v1/settings',
+        data: JSON.stringify(formData),
+        contentType: 'application/json',
+        success: function () {
+            ezyadmin.hideFormErrors(formData);
+            ezyadmin.shortToast('bg-success', ezyadmin.messages.save_successfully);
+        },
+        error: function (data) {
+            ezyadmin.processUpdateApiErrors(formData, data);
+        }
+    });
+};
+
+vpn.handleSettingsSaveShortcut = function(event) {
+    var $form = $('#updateSettingsForm');
+    var $saveButton = $('#saveSettingsButton');
+    if ($form.length === 0 || $saveButton.length === 0) {
+        return;
+    }
+    var key = event.key ? event.key.toLowerCase() : '';
+    if (key !== 's' || !(event.ctrlKey || event.metaKey)) {
+        return;
+    }
+    var $activeElement = $(document.activeElement);
+    var focusIsFormInput = $activeElement.length > 0 &&
+        $.contains($form[0], $activeElement[0]) &&
+        ($activeElement.is('input, textarea, select') ||
+            $activeElement.prop('isContentEditable'));
+    var focusIsBlank = $activeElement.length === 0 || $activeElement.is('body');
+    if (!focusIsBlank && !focusIsFormInput) {
+        return;
+    }
+    event.preventDefault();
+    $saveButton.trigger('click');
+};
+
+$(document).on('keydown', vpn.handleSettingsSaveShortcut);
+</script>
+<th:block layout:fragment="post-scripts">
+    <th:block th:replace="~{fragments/data-appender :: scripts}" />
+</th:block>
+</body>
+</html>

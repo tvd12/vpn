@@ -1,6 +1,6 @@
 # Plan: VPN mesh (2 máy thông nhau qua WireGuard, EzyPlatform điều phối)
 
-Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1, 2, 3 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender, 3 màn admin), chưa build/test. Tiếp theo là bước 4 (màn settings). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
+Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1–4 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender, 3 màn admin, màn settings), chưa build/test. Tiếp theo là bước 5 (xác thực device token cho agent API). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
 
 ## 1. Bối cảnh
 
@@ -257,4 +257,23 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
     - Sinh `keyHash`/`keyPrefix` cho enrollment key (generator NOTE: hai cột NOT NULL nhưng không có trong request) và hiện key đúng một lần sau khi tạo.
     - Màn thiết bị: sửa tên/tag, duyệt, tắt, thu hồi.
   - Bước 7: form luật truy cập dùng `vpn.registerVpnDeviceAutocomplete` khi loại là `DEVICE`; `ports` rỗng nghĩa là `*`.
+
+### Bước 4 (2026-12-23): xong phần code, chưa build/test
+
+- Sinh bằng `ezyplatform-admin-settings-page` (`gen_settings.py --full`), rồi ghép tay:
+  - `VpnConstants` (SDK): các `SETTING_KEY_*` có tiền tố `vpn_`, các `DEFAULT_*`, và `DEFAULT_STUN_SERVERS` (`stun.cloudflare.com:3478`, `stun.l.google.com:19302`).
+  - `VpnSettingService` (SDK, getter), `AdminVpnSettingService` (setter).
+  - `AdminVpnSettingController` (`GET /vpn/settings`, có thêm `dataAppenderManager`), `AdminApiVpnSettingController` (`PUT /vpn/api/v1/settings`), `AdminSaveSettingsRequest`, `AdminSettingsValidator`.
+  - Template `templates/vpn/setting/index.html`.
+- 6 setting chia 2 nhóm:
+  - Cài đặt thiết bị: `requireDeviceApproval`, `deviceOfflineAfterSeconds`, `deviceTokenExpirationDays`.
+  - Cài đặt kết nối: `pollIntervalSeconds`, `stunServers`, `tunMtu`.
+  - Validator kiểm khoảng giá trị (offline ≥ 30 giây, hạn token ≥ 1 ngày, poll 5–3600 giây, MTU 1280–1500) và kiểm mỗi STUN server có dạng `host:port` (port 1–65535).
+- `getStunServers()` trả `DEFAULT_STUN_SERVERS` khi setting rỗng. Vì vậy trang settings luôn hiện danh sách mặc định; admin xoá trắng rồi lưu thì quay về mặc định.
+- Đầu trang là mục "Cài đặt chỉ mục tìm kiếm" với dòng appender `vpn_devices_index` (fragment `data-appender` gồm `actions`, `modals`, `scripts`), ngăn với form bằng `<hr>`.
+- i18n nhóm `# settings`:
+  - File en chỉ giữ guide, câu thông báo và key có từ viết tắt (`stun_servers`, `tun_mtu`).
+  - Platform không có `save_setting_hot_key_guide` và `save_successfully` (ecommerce/ezyarticle tự định nghĩa), nên VPN cũng tự định nghĩa.
+  - Đơn vị dùng key `seconds` và `day_s` có sẵn của platform; generator sinh `second_s`, platform không có key này.
+- Các bước sau đọc setting qua `VpnSettingService`: bước 6 dùng `isRequireDeviceApproval`, `getDeviceTokenExpirationDays`; bước 7 trả `pollIntervalSeconds`, `stunServers`, `tunMtu` cho agent; bước 12 dùng `getDeviceOfflineAfterSeconds`.
 
