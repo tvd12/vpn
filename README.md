@@ -4,6 +4,6 @@ Connect devices (computers, servers, phones) into one private network over WireG
 
 - `vpn-sdk`: entities, models, services shared by plugins.
 - `vpn-admin-plugin`: admin screens and the agent API.
-- `vpn-agent` (Go): the client running on each device.
+- `vpn-client` (Go): the client running on each device.
 
 Plan: [docs/plans/plan-vpn.md](docs/plans/plan-vpn.md)

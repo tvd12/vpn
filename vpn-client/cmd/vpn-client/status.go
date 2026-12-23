@@ -7,8 +7,8 @@ import (
 	"io"
 	"time"
 
-	"vpn-agent/internal/api"
-	"vpn-agent/internal/config"
+	"vpn-client/internal/api"
+	"vpn-client/internal/config"
 )
 
 func runStatus(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -25,8 +25,13 @@ func runStatus(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	fmt.Fprintf(stdout, "home:          %s\n", home)
 	fmt.Fprintf(stdout, "site:          %s\n", valueOrDash(cfg.SiteURL))
 	fmt.Fprintf(stdout, "admin login:   %s\n", adminLoginStatus(cfg))
+	if pid, running := runningPid(home); running {
+		fmt.Fprintf(stdout, "tunnel:        up (process %d, udp port %d)\n", pid, cfg.ListenPort)
+	} else {
+		fmt.Fprintln(stdout, "tunnel:        down")
+	}
 	if !cfg.IsRegistered() {
-		fmt.Fprintln(stdout, "device:        not registered, run \"vpn-agent register\"")
+		fmt.Fprintln(stdout, "device:        not registered, run \"vpn-client register\"")
 		return exitOK
 	}
 	result := exitOK
@@ -57,7 +62,7 @@ func refreshDevice(ctx context.Context, home string, cfg *config.Config, stderr 
 	answer, err := api.NewClient(cfg.SiteURL, toolName+"/"+version).Me(ctx, cfg.Device.Token)
 	if err != nil {
 		if api.IsUnauthorized(err) {
-			return "rejected: the device was revoked or its token expired, run \"vpn-agent register --force\"", exitAuth
+			return "rejected: the device was revoked or its token expired, run \"vpn-client register --force\"", exitAuth
 		}
 		if api.IsForbidden(err) {
 			cfg.Device.Status = "DISABLED"

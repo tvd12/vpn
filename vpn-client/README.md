@@ -1,0 +1,28 @@
+# vpn-client
+
+The client of the `vpn` plugin: a Go program (one static binary, WireGuard from `golang.zx2c4.com/wireguard`) that joins a machine to the private WireGuard network managed by an EzyPlatform site. Hole punching with STUN, port filtering and service install come in the next steps of `docs/plans/plan-vpn.md`.
+
+## Commands
+
+- `vpn-client login --site https://admin.example.com [--no-browser] [--port N]`: EzyLogin CLI login (OAuth code + PKCE with a `127.0.0.1` callback) on the admin of the site. On a server without a browser, run with `--no-browser --port 18080`, forward the port (`ssh -L 18080:127.0.0.1:18080 server`) and open the printed URL on your computer.
+- `vpn-client register [--site URL] [--name NAME] [--force]`: creates the WireGuard key of the machine (X25519, kept in `private.key`), sends only the public key to `POST /vpn/api/v1/agent/register` with the admin token, saves the device token, the IP address and the network settings, then removes the admin token. Without a login, set `VPN_CLIENT_ENROLLMENT_KEY` (or `--enrollment-key`, which other users of the machine can see in the process list) to register with `POST /vpn/api/v1/agent/enroll`. `--force` registers again with a new key; revoke the old device on the site.
+- `vpn-client status [--offline]`: the saved state, and the state on the site (`GET /vpn/api/v1/agent/me`).
+- `sudo vpn-client up [--verbose]`: creates the network interface (`ezyvpn0` on Linux, the next `utun` on macOS, `EzyPlatform VPN` with Wintun on Windows), gives it the device address and the network route, starts WireGuard (wireguard-go) on a UDP port picked once in 40000-59999 and kept in `config.json`, then every poll interval sends a heartbeat with the LAN addresses of the machine and, when the peer version changes, fetches the peers and applies only what changed (existing sessions are kept). It runs until Ctrl+C / `SIGTERM`; a revoked or disabled device stops it with exit code 3.
+- `sudo vpn-client down`: stops the running `up` (pid file `vpn-client.pid`).
+- `vpn-client logout`: removes the admin token from this machine.
+
+Exit codes: `0` ok, `1` error, `2` invalid arguments, `3` not logged in, the token or enrollment key is rejected, or the device is revoked or disabled.
+
+## Files
+
+`/etc/ezyplatform-vpn` (Linux), `/Library/Application Support/EzyPlatform VPN` (macOS), `%ProgramData%\EzyPlatform VPN` (Windows), or `VPN_CLIENT_HOME`: `config.json` (site, device, device token) and `private.key`, both mode 600 in a 700 folder. Writing there needs root/administrator.
+
+## Build and test
+
+```bash
+go mod tidy
+go test ./...
+./build.sh
+```
+
+Linux needs `iproute2` (`ip`) and `/dev/net/tun`. Windows needs `wintun.dll` (https://www.wintun.net) next to `vpn-client.exe`.

@@ -25,7 +25,7 @@ func TestRegisterSendsAdminTokenAndReadsDevice(t *testing.T) {
 		w.Write([]byte(`{"deviceId":5,"deviceToken":"vpnd_a","ipv4Address":"100.64.0.5","status":"PENDING","mtu":1420}`))
 	}))
 	defer server.Close()
-	answer, err := NewClient(server.URL+"/", "vpn-agent/test").Register(
+	answer, err := NewClient(server.URL+"/", "vpn-client/test").Register(
 		context.Background(),
 		"admin-token",
 		RegisterRequest{Hostname: "host-1", PublicKey: "pub"},

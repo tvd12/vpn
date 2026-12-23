@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -210,4 +211,61 @@ func toError(status int, data []byte) error {
 	}
 	answer.Body = text
 	return answer
+}
+
+type Endpoint struct {
+	EndpointType string `json:"endpointType"`
+	Address      string `json:"address"`
+	Port         int    `json:"port"`
+}
+
+type HeartbeatRequest struct {
+	Endpoints []Endpoint `json:"endpoints"`
+}
+
+type HeartbeatResponse struct {
+	Status  string `json:"status"`
+	Version int64  `json:"version"`
+}
+
+type Peer struct {
+	DeviceID      int64      `json:"deviceId"`
+	Name          string     `json:"name"`
+	PublicKey     string     `json:"publicKey"`
+	Ipv4Address   string     `json:"ipv4Address"`
+	AllowedIps    []string   `json:"allowedIps"`
+	Endpoints     []Endpoint `json:"endpoints"`
+	Online        bool       `json:"online"`
+	OutboundPorts []string   `json:"outboundPorts"`
+	InboundPorts  []string   `json:"inboundPorts"`
+}
+
+type PeersResponse struct {
+	Version int64  `json:"version"`
+	Changed bool   `json:"changed"`
+	Peers   []Peer `json:"peers"`
+}
+
+func (c *Client) Heartbeat(ctx context.Context, deviceToken string, request HeartbeatRequest) (*HeartbeatResponse, error) {
+	if request.Endpoints == nil {
+		request.Endpoints = []Endpoint{}
+	}
+	var answer HeartbeatResponse
+	header := http.Header{}
+	header.Set(headerDeviceToken, deviceToken)
+	if err := c.do(ctx, http.MethodPut, "/heartbeat", header, request, &answer); err != nil {
+		return nil, err
+	}
+	return &answer, nil
+}
+
+func (c *Client) Peers(ctx context.Context, deviceToken string, knownVersion int64) (*PeersResponse, error) {
+	var answer PeersResponse
+	header := http.Header{}
+	header.Set(headerDeviceToken, deviceToken)
+	path := "/peers?version=" + strconv.FormatInt(knownVersion, 10)
+	if err := c.do(ctx, http.MethodGet, path, header, nil, &answer); err != nil {
+		return nil, err
+	}
+	return &answer, nil
 }

@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"vpn-agent/internal/api"
-	"vpn-agent/internal/config"
-	"vpn-agent/internal/wgkey"
+	"vpn-client/internal/api"
+	"vpn-client/internal/config"
+	"vpn-client/internal/wgkey"
 )
 
-const enrollmentKeyEnv = "VPN_AGENT_ENROLLMENT_KEY"
+const enrollmentKeyEnv = "VPN_CLIENT_ENROLLMENT_KEY"
 
 func runRegister(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("register", flag.ContinueOnError)
@@ -46,7 +46,7 @@ func runRegister(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	}
 	useAdminToken := key == ""
 	if useAdminToken && (!cfg.HasValidAdminToken(time.Now()) || cfg.SiteURL != siteURL) {
-		fmt.Fprintf(stderr, "not logged in to %s, run \"vpn-agent login --site %s\" first, or pass an enrollment key in %s\n", siteURL, siteURL, enrollmentKeyEnv)
+		fmt.Fprintf(stderr, "not logged in to %s, run \"vpn-client login --site %s\" first, or pass an enrollment key in %s\n", siteURL, siteURL, enrollmentKeyEnv)
 		return exitAuth
 	}
 	privateKey, err := registrationPrivateKey(home, *force)
@@ -79,7 +79,7 @@ func runRegister(ctx context.Context, args []string, stdout, stderr io.Writer) i
 			if useAdminToken {
 				cfg.ClearAdminToken()
 				config.Save(home, cfg)
-				fmt.Fprintln(stderr, "the admin login expired, run \"vpn-agent login\" again")
+				fmt.Fprintln(stderr, "the admin login expired, run \"vpn-client login\" again")
 			} else {
 				fmt.Fprintln(stderr, "the enrollment key is wrong, expired, disabled or already used")
 			}
@@ -117,7 +117,7 @@ func runRegister(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	if answer.Status == "PENDING" {
 		fmt.Fprintln(stdout, "the device waits for an admin to approve it on the VPN > Devices page")
 	}
-	fmt.Fprintln(stdout, "the admin access token was removed, the agent now uses its own device token")
+	fmt.Fprintln(stdout, "the admin access token was removed, vpn-client now uses its own device token")
 	return exitOK
 }
 

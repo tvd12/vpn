@@ -3,8 +3,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-NAME="vpn-agent"
-VERSION="${VERSION:-$(awk -F'"' '/^\tversion +=/ {print $2}' cmd/vpn-agent/main.go)}"
+NAME="vpn-client"
+VERSION="${VERSION:-$(awk -F'"' '/^\tversion +=/ {print $2}' cmd/vpn-client/main.go)}"
 TARGETS="${TARGETS:-linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64}"
 
 rm -rf dist
@@ -18,5 +18,5 @@ for target in $TARGETS; do
         output="${output}.exe"
     fi
     echo "build ${output}"
-    CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w" -o "$output" ./cmd/vpn-agent
+    CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w" -o "$output" ./cmd/vpn-client
 done

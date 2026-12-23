@@ -4,6 +4,7 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"strings"
 )
@@ -42,6 +43,10 @@ func (k Key) IsZero() bool {
 
 func (k Key) String() string {
 	return base64.StdEncoding.EncodeToString(k[:])
+}
+
+func (k Key) Hex() string {
+	return hex.EncodeToString(k[:])
 }
 
 func ParseKey(value string) (Key, error) {

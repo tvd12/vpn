@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"vpn-agent/internal/wgkey"
+	"vpn-client/internal/wgkey"
 )
 
 const (
-	HomeEnv        = "VPN_AGENT_HOME"
+	HomeEnv        = "VPN_CLIENT_HOME"
 	configFileName = "config.json"
 	keyFileName    = "private.key"
 )
@@ -40,6 +40,7 @@ type Config struct {
 	LoginDeviceID             string  `json:"loginDeviceId,omitempty"`
 	AdminAccessToken          string  `json:"adminAccessToken,omitempty"`
 	AdminAccessTokenExpiredAt int64   `json:"adminAccessTokenExpiredAt,omitempty"`
+	ListenPort                int     `json:"listenPort,omitempty"`
 	Device                    *Device `json:"device,omitempty"`
 }
 

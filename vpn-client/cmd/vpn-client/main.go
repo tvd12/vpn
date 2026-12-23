@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	toolName = "vpn-agent"
+	toolName = "vpn-client"
 	version  = "0.0.1"
 )
 
@@ -42,6 +42,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runRegister(ctx, args[1:], stdout, stderr)
 	case "status":
 		return runStatus(ctx, args[1:], stdout, stderr)
+	case "up":
+		return runUp(ctx, args[1:], stdout, stderr)
+	case "down":
+		return runDown(args[1:], stdout, stderr)
 	case "version", "-version", "--version":
 		fmt.Fprintln(stdout, toolName+" "+version)
 		return exitOK
@@ -55,7 +59,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprint(w, `Usage: vpn-agent <command> [options]
+	fmt.Fprint(w, `Usage: vpn-client <command> [options]
 
 Joins this machine to the private network (WireGuard) managed by an EzyPlatform site.
 
@@ -64,12 +68,14 @@ Commands:
   logout    forget the admin access token saved on this machine
   register  create the WireGuard key and register this machine on the site
   status    show the site, the device and its state on the site
+  up        bring the tunnel up and keep the peers in sync with the site, until stopped
+  down      stop the running "vpn-client up"
   version   print the version
 
-Run "vpn-agent <command> -h" for the options of a command.
+Run "vpn-client <command> -h" for the options of a command.
 
 Files are kept in /etc/ezyplatform-vpn (Linux), /Library/Application Support/EzyPlatform VPN
-(macOS), %ProgramData%\EzyPlatform VPN (Windows) or VPN_AGENT_HOME: config.json and
+(macOS), %ProgramData%\EzyPlatform VPN (Windows) or VPN_CLIENT_HOME: config.json and
 private.key, both readable by the owner only.
 `)
 }

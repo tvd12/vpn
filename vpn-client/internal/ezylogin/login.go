@@ -76,7 +76,7 @@ func Login(ctx context.Context, options Options) (*Token, error) {
 			}
 			code := r.URL.Query().Get("code")
 			if r.URL.Query().Get("state") != state || code == "" {
-				writePage(w, http.StatusBadRequest, "Login failed", "The login request is invalid, run vpn-agent login again.")
+				writePage(w, http.StatusBadRequest, "Login failed", "The login request is invalid, run vpn-client login again.")
 				return
 			}
 			writePage(w, http.StatusOK, "Logged in", "You can close this tab and return to the terminal.")

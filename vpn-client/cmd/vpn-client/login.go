@@ -7,8 +7,8 @@ import (
 	"io"
 	"os"
 
-	"vpn-agent/internal/config"
-	"vpn-agent/internal/ezylogin"
+	"vpn-client/internal/config"
+	"vpn-client/internal/ezylogin"
 )
 
 func runLogin(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -44,7 +44,7 @@ func runLogin(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		return exitAuth
 	}
 	if cfg.SiteURL != "" && cfg.SiteURL != siteURL && cfg.IsRegistered() {
-		fmt.Fprintf(stderr, "this machine is registered on %s, run \"vpn-agent register --force\" to move it to %s\n", cfg.SiteURL, siteURL)
+		fmt.Fprintf(stderr, "this machine is registered on %s, run \"vpn-client register --force\" to move it to %s\n", cfg.SiteURL, siteURL)
 	}
 	cfg.SiteURL = siteURL
 	cfg.AdminAccessToken = token.AccessToken
@@ -53,7 +53,7 @@ func runLogin(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		fmt.Fprintln(stderr, err)
 		return exitError
 	}
-	fmt.Fprintf(stdout, "logged in to %s, run \"vpn-agent register\" to add this machine\n", siteURL)
+	fmt.Fprintf(stdout, "logged in to %s, run \"vpn-client register\" to add this machine\n", siteURL)
 	return exitOK
 }
 

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"vpn-agent/internal/wgkey"
+	"vpn-client/internal/wgkey"
 )
 
 func TestSaveAndLoadKeepsDeviceAndKey(t *testing.T) {
