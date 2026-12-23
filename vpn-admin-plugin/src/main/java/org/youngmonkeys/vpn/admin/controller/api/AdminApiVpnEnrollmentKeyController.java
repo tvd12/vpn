@@ -34,6 +34,7 @@ import org.youngmonkeys.ezyplatform.model.PaginationModel;
 import org.youngmonkeys.vpn.admin.controller.service.AdminVpnEnrollmentKeyControllerService;
 import org.youngmonkeys.vpn.admin.converter.AdminVpnRequestToModelConverter;
 import org.youngmonkeys.vpn.admin.request.AdminSaveVpnEnrollmentKeyRequest;
+import org.youngmonkeys.vpn.admin.response.AdminVpnCreatedEnrollmentKeyResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnEnrollmentKeyResponse;
 import org.youngmonkeys.vpn.admin.validator.AdminVpnEnrollmentKeyValidator;
 import org.youngmonkeys.vpn.pagination.DefaultVpnEnrollmentKeyFilter;
@@ -82,7 +83,7 @@ public class AdminApiVpnEnrollmentKeyController {
     }
 
     @DoPost("/enrollment-keys/add")
-    public AdminVpnEnrollmentKeyResponse enrollmentKeysAddPost(
+    public AdminVpnCreatedEnrollmentKeyResponse enrollmentKeysAddPost(
         @RequestBody AdminSaveVpnEnrollmentKeyRequest request
     ) {
         enrollmentKeyValidator.validate(request);

@@ -20,17 +20,35 @@ import com.tvd12.ezyfox.bean.annotation.EzySingleton;
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.vpn.admin.converter.AdminVpnModelToResponseConverter;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentRegisterResponse;
+import org.youngmonkeys.vpn.admin.service.AdminVpnSettingService;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
+import org.youngmonkeys.vpn.model.VpnNetworkModel;
+import org.youngmonkeys.vpn.model.VpnRegisteredDeviceModel;
 
 @EzySingleton
 @AllArgsConstructor
 public class AdminVpnAgentModelDecorator {
 
+    private final AdminVpnSettingService settingService;
     private final AdminVpnModelToResponseConverter modelToResponseConverter;
 
     public AdminVpnAgentDeviceResponse decorateAgentDevice(
         VpnDeviceModel device
     ) {
         return modelToResponseConverter.toAgentDeviceResponse(device);
+    }
+
+    public AdminVpnAgentRegisterResponse decorateAgentRegistration(
+        VpnRegisteredDeviceModel registeredDevice,
+        VpnNetworkModel network
+    ) {
+        return modelToResponseConverter.toAgentRegisterResponse(
+            registeredDevice,
+            network,
+            settingService.getTunMtu(),
+            settingService.getStunServers(),
+            settingService.getPollIntervalSeconds()
+        );
     }
 }

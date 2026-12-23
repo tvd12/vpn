@@ -38,7 +38,13 @@ public final class VpnConstants {
     public static final int DEFAULT_DEVICE_TOKEN_EXPIRATION_DAYS = 365;
     public static final int DEFAULT_POLL_INTERVAL_SECONDS = 15;
     public static final int DEFAULT_TUN_MTU = 1420;
+    public static final String DEFAULT_NETWORK_NAME = "default";
+    public static final String DEFAULT_NETWORK_IPV4_CIDR = "100.64.0.0/10";
     public static final String DEVICE_TOKEN_PREFIX = "vpnd_";
+    public static final String ENROLLMENT_KEY_PREFIX = "vpne_";
+    public static final int ENROLLMENT_KEY_DISPLAY_LENGTH = 12;
+    public static final String HEADER_NAME_ENROLLMENT_KEY = "X-Vpn-Enrollment-Key";
+    public static final int MAX_IP_ALLOCATION_ATTEMPTS = 5;
     public static final String HEADER_NAME_DEVICE_TOKEN = "X-Vpn-Device-Token";
     public static final long DEVICE_TOKEN_TOUCH_INTERVAL_MILLIS = 60 * 1000L;
     public static final List<String> DEFAULT_STUN_SERVERS =

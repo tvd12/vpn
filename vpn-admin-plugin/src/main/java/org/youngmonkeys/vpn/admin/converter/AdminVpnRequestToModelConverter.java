@@ -23,6 +23,7 @@ import org.youngmonkeys.vpn.admin.request.AdminSaveVpnAccessRuleRequest;
 import org.youngmonkeys.vpn.admin.request.AdminSaveVpnDeviceRequest;
 import org.youngmonkeys.vpn.admin.request.AdminSaveVpnEnrollmentKeyRequest;
 import org.youngmonkeys.vpn.admin.request.AdminSaveVpnNetworkRequest;
+import org.youngmonkeys.vpn.admin.request.AdminVpnAgentRegisterRequest;
 import org.youngmonkeys.vpn.entity.VpnAccessRuleStatus;
 import org.youngmonkeys.vpn.entity.VpnDeviceStatus;
 import org.youngmonkeys.vpn.entity.VpnEnrollmentKeyStatus;
@@ -31,6 +32,7 @@ import org.youngmonkeys.vpn.model.SaveVpnAccessRuleModel;
 import org.youngmonkeys.vpn.model.SaveVpnDeviceModel;
 import org.youngmonkeys.vpn.model.SaveVpnEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.SaveVpnNetworkModel;
+import org.youngmonkeys.vpn.model.VpnRegisterDeviceModel;
 
 import static com.tvd12.ezyfox.io.EzyStrings.isBlank;
 import static org.youngmonkeys.ezyplatform.util.StringConverters.toNotNull;
@@ -105,6 +107,20 @@ public class AdminVpnRequestToModelConverter {
                     ? VpnEnrollmentKeyStatus.ACTIVE.toString()
                     : request.getStatus().trim()
             )
+            .build();
+    }
+
+    public VpnRegisterDeviceModel toRegisterDeviceModel(
+        AdminVpnAgentRegisterRequest request
+    ) {
+        String hostname = trimOrNull(request.getHostname());
+        String name = trimOrNull(request.getName());
+        return VpnRegisterDeviceModel.builder()
+            .name(name != null ? name : hostname)
+            .hostname(hostname)
+            .os(trimOrNull(request.getOs()))
+            .agentVersion(trimOrNull(request.getAgentVersion()))
+            .publicKey(trimOrNull(request.getPublicKey()))
             .build();
     }
 }

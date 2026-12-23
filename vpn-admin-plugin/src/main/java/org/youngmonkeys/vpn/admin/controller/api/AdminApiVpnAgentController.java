@@ -19,16 +19,24 @@ package org.youngmonkeys.vpn.admin.controller.api;
 import com.tvd12.ezyhttp.server.core.annotation.Api;
 import com.tvd12.ezyhttp.server.core.annotation.Controller;
 import com.tvd12.ezyhttp.server.core.annotation.DoGet;
+import com.tvd12.ezyhttp.server.core.annotation.DoPost;
+import com.tvd12.ezyhttp.server.core.annotation.RequestBody;
 import com.tvd12.ezyhttp.server.core.annotation.RequestHeader;
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.vpn.admin.controller.service.AdminVpnAgentControllerService;
+import org.youngmonkeys.vpn.admin.converter.AdminVpnRequestToModelConverter;
+import org.youngmonkeys.vpn.admin.request.AdminVpnAgentRegisterRequest;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentRegisterResponse;
 import org.youngmonkeys.vpn.admin.validator.AdminVpnAgentValidator;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
 import org.youngmonkeys.vpn.model.VpnDeviceTokenModel;
+import org.youngmonkeys.vpn.model.VpnEnrollmentKeyModel;
 
+import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_ENROLL;
 import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_ME;
 import static org.youngmonkeys.vpn.constant.VpnConstants.HEADER_NAME_DEVICE_TOKEN;
+import static org.youngmonkeys.vpn.constant.VpnConstants.HEADER_NAME_ENROLLMENT_KEY;
 
 @Api
 @Controller("/api/v1")
@@ -37,6 +45,7 @@ public class AdminApiVpnAgentController {
 
     private final AdminVpnAgentValidator agentValidator;
     private final AdminVpnAgentControllerService agentControllerService;
+    private final AdminVpnRequestToModelConverter requestToModelConverter;
 
     @DoGet(URI_AGENT_ME)
     public AdminVpnAgentDeviceResponse agentMeGet(
@@ -47,5 +56,18 @@ public class AdminApiVpnAgentController {
             token.getDeviceId()
         );
         return agentControllerService.getAgentDevice(token, device);
+    }
+
+    @DoPost(URI_AGENT_ENROLL)
+    public AdminVpnAgentRegisterResponse agentEnrollPost(
+        @RequestHeader(HEADER_NAME_ENROLLMENT_KEY) String enrollmentKey,
+        @RequestBody AdminVpnAgentRegisterRequest request
+    ) {
+        VpnEnrollmentKeyModel key = agentValidator.validateEnrollmentKey(enrollmentKey);
+        agentValidator.validateRegisterRequest(request);
+        return agentControllerService.enrollDevice(
+            requestToModelConverter.toRegisterDeviceModel(request),
+            key
+        );
     }
 }

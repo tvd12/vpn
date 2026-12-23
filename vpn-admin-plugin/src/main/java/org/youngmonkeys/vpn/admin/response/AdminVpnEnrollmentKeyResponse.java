@@ -25,7 +25,6 @@ public class AdminVpnEnrollmentKeyResponse {
     private long id;
     private long networkId;
     private String name;
-    private String keyHash;
     private String keyPrefix;
     private String usageType;
     private String tags;

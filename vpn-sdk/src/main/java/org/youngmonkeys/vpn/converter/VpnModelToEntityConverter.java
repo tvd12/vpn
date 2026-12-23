@@ -30,6 +30,7 @@ import org.youngmonkeys.vpn.model.SaveVpnDeviceModel;
 import org.youngmonkeys.vpn.model.SaveVpnDeviceTokenModel;
 import org.youngmonkeys.vpn.model.SaveVpnEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.SaveVpnNetworkModel;
+import org.youngmonkeys.vpn.model.VpnRegisterDeviceModel;
 
 @AllArgsConstructor
 public class VpnModelToEntityConverter {
@@ -144,10 +145,14 @@ public class VpnModelToEntityConverter {
     }
 
     public VpnEnrollmentKey toEntity(
-        SaveVpnEnrollmentKeyModel model
+        SaveVpnEnrollmentKeyModel model,
+        String keyHash,
+        String keyPrefix
     ) {
         VpnEnrollmentKey entity = new VpnEnrollmentKey();
         entity.setNetworkId(model.getNetworkId());
+        entity.setKeyHash(keyHash);
+        entity.setKeyPrefix(keyPrefix);
         mergeToEntity(model, entity);
         entity.setCreatedAt(entity.getUpdatedAt());
         return entity;
@@ -163,5 +168,28 @@ public class VpnModelToEntityConverter {
         entity.setExpiredAt(clock.toLocalDateTimeOrNull(model.getExpiredAt()));
         entity.setStatus(model.getStatus());
         entity.setUpdatedAt(clock.nowDateTime());
+    }
+
+    public VpnDevice toDeviceEntity(
+        VpnRegisterDeviceModel model,
+        long networkId,
+        String ipv4Address
+    ) {
+        VpnDevice entity = new VpnDevice();
+        entity.setNetworkId(networkId);
+        entity.setOwnerType(model.getOwnerType());
+        entity.setOwnerId(model.getOwnerId());
+        entity.setName(model.getName());
+        entity.setHostname(model.getHostname());
+        entity.setOs(model.getOs());
+        entity.setAgentVersion(model.getAgentVersion());
+        entity.setPublicKey(model.getPublicKey());
+        entity.setIpv4Address(ipv4Address);
+        entity.setTags(model.getTags());
+        entity.setStatus(model.getStatus());
+        entity.setKeyUpdatedAt(clock.nowDateTime());
+        entity.setUpdatedAt(entity.getKeyUpdatedAt());
+        entity.setCreatedAt(entity.getKeyUpdatedAt());
+        return entity;
     }
 }

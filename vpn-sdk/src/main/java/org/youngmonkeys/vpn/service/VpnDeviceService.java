@@ -18,6 +18,7 @@ package org.youngmonkeys.vpn.service;
 
 import com.tvd12.ezyfox.util.Next;
 import org.youngmonkeys.ezyplatform.exception.ResourceNotFoundException;
+import org.youngmonkeys.ezyplatform.time.ClockProxy;
 import org.youngmonkeys.vpn.converter.VpnEntityToModelConverter;
 import org.youngmonkeys.vpn.converter.VpnModelToEntityConverter;
 import org.youngmonkeys.vpn.entity.VpnDevice;
@@ -25,10 +26,13 @@ import org.youngmonkeys.vpn.model.SaveVpnDeviceModel;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
 import org.youngmonkeys.vpn.repo.VpnDeviceRepository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -40,15 +44,18 @@ public class VpnDeviceService {
     private final VpnDeviceRepository deviceRepository;
     private final VpnEntityToModelConverter entityToModelConverter;
     private final VpnModelToEntityConverter modelToEntityConverter;
+    private final ClockProxy clock;
 
     public VpnDeviceService(
         VpnDeviceRepository deviceRepository,
         VpnEntityToModelConverter entityToModelConverter,
-        VpnModelToEntityConverter modelToEntityConverter
+        VpnModelToEntityConverter modelToEntityConverter,
+        ClockProxy clock
     ) {
         this.deviceRepository = deviceRepository;
         this.entityToModelConverter = entityToModelConverter;
         this.modelToEntityConverter = modelToEntityConverter;
+        this.clock = clock;
     }
 
     public long addDevice(
@@ -132,5 +139,33 @@ public class VpnDeviceService {
             ),
             entityToModelConverter::toModel
         );
+    }
+
+    public VpnDeviceModel getDeviceByPublicKey(String publicKey) {
+        return entityToModelConverter.toModel(
+            deviceRepository.findByPublicKey(publicKey)
+        );
+    }
+
+    public Set<String> getIpv4AddressesByNetworkId(long networkId) {
+        Set<String> answer = new HashSet<>();
+        deviceRepository
+            .findIpv4AddressesByNetworkId(networkId)
+            .forEach(it -> answer.add(it.getIpv4Address()));
+        return answer;
+    }
+
+    public boolean updateDeviceStatus(
+        long deviceId,
+        Collection<String> fromStatuses,
+        String toStatus
+    ) {
+        LocalDateTime now = clock.nowDateTime();
+        return deviceRepository.updateStatusByIdAndStatusIn(
+            deviceId,
+            fromStatuses,
+            toStatus,
+            now
+        ) > 0;
     }
 }

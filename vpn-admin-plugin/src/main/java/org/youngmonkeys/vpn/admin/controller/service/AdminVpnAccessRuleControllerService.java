@@ -24,6 +24,7 @@ import org.youngmonkeys.vpn.admin.pagination.AdminVpnAccessRulePaginationParamet
 import org.youngmonkeys.vpn.admin.response.AdminVpnAccessRuleResponse;
 import org.youngmonkeys.vpn.admin.service.AdminPaginationVpnAccessRuleService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnAccessRuleService;
+import org.youngmonkeys.vpn.admin.service.AdminVpnNetworkService;
 import org.youngmonkeys.vpn.model.SaveVpnAccessRuleModel;
 import org.youngmonkeys.vpn.model.VpnAccessRuleModel;
 import org.youngmonkeys.vpn.pagination.DefaultVpnAccessRuleFilter;
@@ -34,6 +35,7 @@ import static org.youngmonkeys.ezyplatform.pagination.PaginationModelFetchers.ge
 @AllArgsConstructor
 public class AdminVpnAccessRuleControllerService {
 
+    private final AdminVpnNetworkService networkService;
     private final AdminVpnAccessRuleService accessRuleService;
     private final AdminPaginationVpnAccessRuleService paginationService;
     private final AdminVpnAccessRulePaginationParameterConverter paginationParameterConverter;
@@ -69,7 +71,14 @@ public class AdminVpnAccessRuleControllerService {
     public AdminVpnAccessRuleResponse addAccessRule(
         SaveVpnAccessRuleModel model
     ) {
-        long accessRuleId = accessRuleService.addAccessRule(model);
+        long networkId = model.getNetworkId() > 0
+            ? model.getNetworkId()
+            : networkService.getOrCreateDefaultNetwork().getId();
+        long accessRuleId = accessRuleService.addAccessRule(
+            model.toBuilder()
+                .networkId(networkId)
+                .build()
+        );
         return getAccessRuleById(accessRuleId);
     }
 

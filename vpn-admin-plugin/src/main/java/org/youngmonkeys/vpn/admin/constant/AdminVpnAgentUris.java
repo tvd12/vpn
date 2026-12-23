@@ -23,10 +23,13 @@ import java.util.List;
 public final class AdminVpnAgentUris {
 
     public static final String URI_AGENT_ME = "/agent/me";
+    public static final String URI_AGENT_REGISTER = "/agent/register";
+    public static final String URI_AGENT_ENROLL = "/agent/enroll";
     public static final String API_URI_PREFIX = "/vpn/api/v1";
     public static final List<String> AUTO_PASS_URIS = Collections.unmodifiableList(
         Arrays.asList(
-            URI_AGENT_ME
+            URI_AGENT_ME,
+            URI_AGENT_ENROLL
         )
     );
 

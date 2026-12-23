@@ -20,7 +20,9 @@ import com.tvd12.ezyfox.bean.annotation.EzySingleton;
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.ezyplatform.model.PaginationModel;
 import org.youngmonkeys.vpn.admin.converter.AdminVpnModelToResponseConverter;
+import org.youngmonkeys.vpn.admin.response.AdminVpnCreatedEnrollmentKeyResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnEnrollmentKeyResponse;
+import org.youngmonkeys.vpn.model.VpnCreatedEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.VpnEnrollmentKeyModel;
 
 import java.util.Collections;
@@ -63,5 +65,11 @@ public class AdminVpnEnrollmentKeyModelDecorator {
         VpnEnrollmentKeyModel model
     ) {
         return decorateEnrollmentKeys(Collections.singletonList(model)).get(0);
+    }
+
+    public AdminVpnCreatedEnrollmentKeyResponse decorateCreatedEnrollmentKey(
+        VpnCreatedEnrollmentKeyModel model
+    ) {
+        return modelToResponseConverter.toCreatedEnrollmentKeyResponse(model);
     }
 }

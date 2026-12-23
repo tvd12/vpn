@@ -20,6 +20,7 @@ import org.youngmonkeys.ezyplatform.exception.ResourceNotFoundException;
 import org.youngmonkeys.vpn.converter.VpnEntityToModelConverter;
 import org.youngmonkeys.vpn.converter.VpnModelToEntityConverter;
 import org.youngmonkeys.vpn.entity.VpnNetwork;
+import org.youngmonkeys.vpn.entity.VpnNetworkStatus;
 import org.youngmonkeys.vpn.model.SaveVpnNetworkModel;
 import org.youngmonkeys.vpn.model.VpnNetworkModel;
 import org.youngmonkeys.vpn.repo.VpnNetworkRepository;
@@ -29,6 +30,9 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import static org.youngmonkeys.vpn.constant.VpnConstants.DEFAULT_NETWORK_IPV4_CIDR;
+import static org.youngmonkeys.vpn.constant.VpnConstants.DEFAULT_NETWORK_NAME;
 
 public class VpnNetworkService {
 
@@ -110,5 +114,26 @@ public class VpnNetworkService {
             throw new ResourceNotFoundException("network");
         }
         return entity;
+    }
+
+    public VpnNetworkModel getOrCreateDefaultNetwork() {
+        VpnNetwork entity = networkRepository.findByName(DEFAULT_NETWORK_NAME);
+        if (entity == null) {
+            try {
+                addNetwork(
+                    SaveVpnNetworkModel.builder()
+                        .name(DEFAULT_NETWORK_NAME)
+                        .ipv4Cidr(DEFAULT_NETWORK_IPV4_CIDR)
+                        .status(VpnNetworkStatus.ACTIVE.toString())
+                        .build()
+                );
+            } catch (Exception e) {
+                if (networkRepository.findByName(DEFAULT_NETWORK_NAME) == null) {
+                    throw e;
+                }
+            }
+            entity = networkRepository.findByName(DEFAULT_NETWORK_NAME);
+        }
+        return entityToModelConverter.toModel(entity);
     }
 }

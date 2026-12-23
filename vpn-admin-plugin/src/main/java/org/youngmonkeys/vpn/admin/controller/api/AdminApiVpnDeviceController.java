@@ -18,17 +18,23 @@ package org.youngmonkeys.vpn.admin.controller.api;
 
 import com.tvd12.ezyfox.annotation.EzyFeature;
 import com.tvd12.ezyhttp.core.annotation.Description;
+import com.tvd12.ezyhttp.core.response.ResponseEntity;
 import com.tvd12.ezyhttp.server.core.annotation.Api;
 import com.tvd12.ezyhttp.server.core.annotation.Authenticated;
 import com.tvd12.ezyhttp.server.core.annotation.Controller;
 import com.tvd12.ezyhttp.server.core.annotation.DoGet;
+import com.tvd12.ezyhttp.server.core.annotation.DoPut;
 import com.tvd12.ezyhttp.server.core.annotation.PathVariable;
+import com.tvd12.ezyhttp.server.core.annotation.RequestBody;
 import com.tvd12.ezyhttp.server.core.annotation.RequestParam;
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.ezyplatform.admin.validator.AdminCommonValidator;
 import org.youngmonkeys.ezyplatform.model.PaginationModel;
 import org.youngmonkeys.vpn.admin.controller.service.AdminVpnDeviceControllerService;
+import org.youngmonkeys.vpn.admin.converter.AdminVpnRequestToModelConverter;
+import org.youngmonkeys.vpn.admin.request.AdminSaveVpnDeviceRequest;
 import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceResponse;
+import org.youngmonkeys.vpn.admin.validator.AdminVpnDeviceValidator;
 import org.youngmonkeys.vpn.pagination.DefaultVpnDeviceFilter;
 
 import java.util.List;
@@ -43,7 +49,9 @@ import static org.youngmonkeys.ezyplatform.util.StringConverters.trimOrNull;
 public class AdminApiVpnDeviceController {
 
     private final AdminCommonValidator commonValidator;
+    private final AdminVpnDeviceValidator deviceValidator;
     private final AdminVpnDeviceControllerService deviceControllerService;
+    private final AdminVpnRequestToModelConverter requestToModelConverter;
 
     @DoGet("/devices")
     public PaginationModel<AdminVpnDeviceResponse> devicesGet(
@@ -90,5 +98,42 @@ public class AdminApiVpnDeviceController {
             keyword,
             limit
         );
+    }
+
+    @DoPut("/devices/{id}")
+    public ResponseEntity devicesIdPut(
+        @PathVariable long id,
+        @RequestBody AdminSaveVpnDeviceRequest request
+    ) {
+        deviceValidator.validate(request);
+        deviceControllerService.updateDevice(
+            id,
+            requestToModelConverter.toSaveDeviceModel(request)
+        );
+        return ResponseEntity.noContent();
+    }
+
+    @DoPut("/devices/{id}/approve")
+    public ResponseEntity devicesIdApprovePut(
+        @PathVariable long id
+    ) {
+        deviceControllerService.approveDevice(id);
+        return ResponseEntity.noContent();
+    }
+
+    @DoPut("/devices/{id}/disable")
+    public ResponseEntity devicesIdDisablePut(
+        @PathVariable long id
+    ) {
+        deviceControllerService.disableDevice(id);
+        return ResponseEntity.noContent();
+    }
+
+    @DoPut("/devices/{id}/revoke")
+    public ResponseEntity devicesIdRevokePut(
+        @PathVariable long id
+    ) {
+        deviceControllerService.revokeDevice(id);
+        return ResponseEntity.noContent();
     }
 }

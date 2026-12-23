@@ -17,7 +17,26 @@
 package org.youngmonkeys.vpn.repo;
 
 import com.tvd12.ezydata.database.EzyDatabaseRepository;
+import com.tvd12.ezyfox.database.annotation.EzyQuery;
 import org.youngmonkeys.vpn.entity.VpnEnrollmentKey;
 
 public interface VpnEnrollmentKeyRepository
-    extends EzyDatabaseRepository<Long, VpnEnrollmentKey> {}
+    extends EzyDatabaseRepository<Long, VpnEnrollmentKey> {
+
+    @EzyQuery(
+        "SELECT e FROM VpnEnrollmentKey e " +
+            "WHERE e.keyHash = ?0"
+    )
+    VpnEnrollmentKey findByKeyHash(String keyHash);
+
+    @EzyQuery(
+        "UPDATE VpnEnrollmentKey e " +
+            "SET e.usedCount = e.usedCount + 1 " +
+            "WHERE e.id = ?0 " +
+            "AND (e.usageType = ?1 OR e.usedCount = 0)"
+    )
+    int updateUsedCountByIdAndUsable(
+        long id,
+        String reusableUsageType
+    );
+}

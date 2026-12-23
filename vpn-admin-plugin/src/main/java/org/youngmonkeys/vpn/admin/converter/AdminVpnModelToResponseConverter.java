@@ -21,15 +21,21 @@ import lombok.AllArgsConstructor;
 import org.youngmonkeys.ezyplatform.time.ClockProxy;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAccessRuleResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentRegisterResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnCreatedEnrollmentKeyResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceEndpointResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnEnrollmentKeyResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnNetworkResponse;
 import org.youngmonkeys.vpn.model.VpnAccessRuleModel;
+import org.youngmonkeys.vpn.model.VpnCreatedEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.VpnDeviceEndpointModel;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
 import org.youngmonkeys.vpn.model.VpnEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.VpnNetworkModel;
+import org.youngmonkeys.vpn.model.VpnRegisteredDeviceModel;
+
+import java.util.List;
 
 @EzySingleton
 @AllArgsConstructor
@@ -117,7 +123,6 @@ public class AdminVpnModelToResponseConverter {
             .id(model.getId())
             .networkId(model.getNetworkId())
             .name(model.getName())
-            .keyHash(model.getKeyHash())
             .keyPrefix(model.getKeyPrefix())
             .usageType(model.getUsageType())
             .tags(model.getTags())
@@ -138,6 +143,37 @@ public class AdminVpnModelToResponseConverter {
             .name(model.getName())
             .ipv4Address(model.getIpv4Address())
             .status(model.getStatus())
+            .build();
+    }
+
+    public AdminVpnAgentRegisterResponse toAgentRegisterResponse(
+        VpnRegisteredDeviceModel registeredDevice,
+        VpnNetworkModel network,
+        int mtu,
+        List<String> stunServers,
+        int pollIntervalSeconds
+    ) {
+        VpnDeviceModel device = registeredDevice.getDevice();
+        return AdminVpnAgentRegisterResponse.builder()
+            .deviceId(device.getId())
+            .deviceToken(registeredDevice.getDeviceToken().getToken())
+            .deviceTokenExpiredAt(registeredDevice.getDeviceToken().getExpiredAt())
+            .name(device.getName())
+            .status(device.getStatus())
+            .ipv4Address(device.getIpv4Address())
+            .networkCidr(network.getIpv4Cidr())
+            .mtu(mtu)
+            .stunServers(stunServers)
+            .pollIntervalSeconds(pollIntervalSeconds)
+            .build();
+    }
+
+    public AdminVpnCreatedEnrollmentKeyResponse toCreatedEnrollmentKeyResponse(
+        VpnCreatedEnrollmentKeyModel model
+    ) {
+        return AdminVpnCreatedEnrollmentKeyResponse.builder()
+            .id(model.getEnrollmentKeyId())
+            .key(model.getKey())
             .build();
     }
 }

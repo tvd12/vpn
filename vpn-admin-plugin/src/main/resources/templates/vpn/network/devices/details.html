@@ -24,6 +24,12 @@
     <script>
         var vpn = {};
     </script>
+    <style>
+        .vpn-device-actions .btn {
+            margin-inline-end: .5rem;
+            margin-bottom: .5rem;
+        }
+    </style>
 </head>
 <body>
 <div layout:fragment="content" class="row">
@@ -51,11 +57,100 @@
     <div class="col-md-9 col-8 date-time-string">[[${device.createdAt}]]</div>
     <div class="col-md-3 col-4"><label>[[#{updated_at}]]:</label></div>
     <div class="col-md-9 col-8 date-time-string">[[${device.updatedAt}]]</div>
+    <div class="col-12"><hr></div>
+    <div class="col-12">
+        <form id="vpnDeviceForm" onsubmit="return false;">
+            <div class="form-group row">
+                <label for="vpnDeviceName" class="col-sm-3 col-form-label">[[#{name}]]</label>
+                <div class="col-lg-7 col-md-6">
+                    <input type="text" name="name" id="vpnDeviceName" class="form-control" dir="auto"
+                           maxlength="120" th:value="${device.name}">
+                </div>
+                <label id="vpnDeviceNameErrorLabel" class="col-lg-2 col-md-3 col-form-label text-danger d-none" for="vpnDeviceName">
+                    <i class="far fa-times-circle"></i> <span id="vpnDeviceNameError">[[#{invalid}]]</span>
+                </label>
+            </div>
+            <div class="form-group row">
+                <label for="vpnDeviceTags" class="col-sm-3 col-form-label">[[#{tags}]]</label>
+                <div class="col-lg-7 col-md-6">
+                    <input type="text" name="tags" id="vpnDeviceTags" class="form-control" dir="auto"
+                           maxlength="500" th:value="${device.tags}">
+                </div>
+                <label id="vpnDeviceTagsErrorLabel" class="col-lg-2 col-md-3 col-form-label text-danger d-none" for="vpnDeviceTags">
+                    <i class="far fa-times-circle"></i> <span id="vpnDeviceTagsError">[[#{invalid}]]</span>
+                </label>
+            </div>
+        </form>
+    </div>
+    <div class="col-12 vpn-device-actions">
+        <button type="button" class="btn btn-primary" onclick="vpn.saveVpnDevice();">
+            [[#{save}]] <i class="fas fa-save"></i>
+        </button>
+        <button type="button" class="btn btn-success" onclick="vpn.changeVpnDeviceStatus('approve');"
+                th:if="${device.status == 'PENDING' || device.status == 'DISABLED'}">
+            [[#{approve}]] <i class="fas fa-check"></i>
+        </button>
+        <button type="button" class="btn btn-outline-warning" onclick="vpn.changeVpnDeviceStatus('disable');"
+                th:if="${device.status == 'PENDING' || device.status == 'ACTIVE'}">
+            [[#{disable}]] <i class="fas fa-ban"></i>
+        </button>
+        <span class="d-none" id="vpnDeviceRevokeConfirmation">[[#{revoke_device_confirmation}]]</span>
+        <button type="button" class="btn btn-outline-danger" onclick="vpn.onRevokeVpnDeviceClick();"
+                th:if="${device.status != 'REVOKED'}">
+            [[#{revoke}]] <i class="fas fa-times-circle"></i>
+        </button>
+    </div>
 </div>
+<th:block layout:fragment="modals">
+    <th:block th:replace="~{fragments/prompt :: content(id='revoke-device-modal', title=confirm, confirmButton=revoke, closeButton=close)}" />
+</th:block>
 <script layout:fragment="scripts" th:inline="javascript">
 /*<![CDATA[*/
 vpn.selectedVpnDeviceId = /*[[${device.id}]]*/ 0;
+ezyadmin.messages.save_successfully = /*[[#{save_successfully}]]*/ '';
 /*]]>*/
+vpn.saveVpnDevice = function () {
+    var formData = ezyadmin.formDataToObject('vpnDeviceForm');
+    $.ajax({
+        type: 'PUT',
+        url: '/vpn/api/v1/devices/' + vpn.selectedVpnDeviceId,
+        contentType: 'application/json',
+        data: JSON.stringify(formData),
+        success: function () {
+            ezyadmin.hideFormErrors(formData);
+            ezyadmin.shortToast('bg-success', ezyadmin.messages.save_successfully);
+        },
+        error: function (e) {
+            ezyadmin.processUpdateApiErrors(formData, e);
+        }
+    });
+}
+
+vpn.changeVpnDeviceStatus = function (action) {
+    $.ajax({
+        type: 'PUT',
+        url: '/vpn/api/v1/devices/' + vpn.selectedVpnDeviceId + '/' + action,
+        success: function () {
+            location.reload();
+        },
+        error: function (e) {
+            $('#revoke-device-modal').modal('hide');
+            ezyadmin.processUpdateApiErrors({}, e);
+        }
+    });
+}
+
+vpn.onRevokeVpnDeviceClick = function () {
+    $('#revoke-device-modal-body-content').text($('#vpnDeviceRevokeConfirmation').text());
+    $('#revoke-device-modal').modal('show');
+}
+
+ezyadmin.onPromptConfirmed = function (modalId) {
+    if (modalId === 'revoke-device-modal') {
+        vpn.changeVpnDeviceStatus('revoke');
+    }
+}
+
 $(document).ready(function () {
     vpn.formatVpnTimestamps();
 });

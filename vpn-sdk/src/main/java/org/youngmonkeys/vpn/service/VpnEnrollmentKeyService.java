@@ -17,10 +17,14 @@
 package org.youngmonkeys.vpn.service;
 
 import org.youngmonkeys.ezyplatform.exception.ResourceNotFoundException;
+import org.youngmonkeys.ezyplatform.time.ClockProxy;
 import org.youngmonkeys.vpn.converter.VpnEntityToModelConverter;
 import org.youngmonkeys.vpn.converter.VpnModelToEntityConverter;
 import org.youngmonkeys.vpn.entity.VpnEnrollmentKey;
+import org.youngmonkeys.vpn.entity.VpnEnrollmentKeyStatus;
+import org.youngmonkeys.vpn.entity.VpnEnrollmentKeyUsageType;
 import org.youngmonkeys.vpn.model.SaveVpnEnrollmentKeyModel;
+import org.youngmonkeys.vpn.model.VpnCreatedEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.VpnEnrollmentKeyModel;
 import org.youngmonkeys.vpn.repo.VpnEnrollmentKeyRepository;
 
@@ -30,28 +34,74 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static com.tvd12.ezyfox.io.EzyStrings.isBlank;
+import static org.youngmonkeys.ezyplatform.util.AccessTokens.hashAccessToken;
+import static org.youngmonkeys.ezyplatform.util.SecureRandomHashGenerators.generate;
+import static org.youngmonkeys.vpn.constant.VpnConstants.ENROLLMENT_KEY_DISPLAY_LENGTH;
+import static org.youngmonkeys.vpn.constant.VpnConstants.ENROLLMENT_KEY_PREFIX;
+
 public class VpnEnrollmentKeyService {
 
     private final VpnEnrollmentKeyRepository enrollmentKeyRepository;
     private final VpnEntityToModelConverter entityToModelConverter;
     private final VpnModelToEntityConverter modelToEntityConverter;
+    private final ClockProxy clock;
 
     public VpnEnrollmentKeyService(
         VpnEnrollmentKeyRepository enrollmentKeyRepository,
         VpnEntityToModelConverter entityToModelConverter,
-        VpnModelToEntityConverter modelToEntityConverter
+        VpnModelToEntityConverter modelToEntityConverter,
+        ClockProxy clock
     ) {
         this.enrollmentKeyRepository = enrollmentKeyRepository;
         this.entityToModelConverter = entityToModelConverter;
         this.modelToEntityConverter = modelToEntityConverter;
+        this.clock = clock;
     }
 
-    public long addEnrollmentKey(
+    public VpnCreatedEnrollmentKeyModel createEnrollmentKey(
         SaveVpnEnrollmentKeyModel model
     ) {
-        VpnEnrollmentKey entity = modelToEntityConverter.toEntity(model);
+        String key = ENROLLMENT_KEY_PREFIX + generate(
+            "vpnEnrollmentKey",
+            model.getName()
+        );
+        VpnEnrollmentKey entity = modelToEntityConverter.toEntity(
+            model,
+            hashAccessToken(key),
+            key.substring(0, ENROLLMENT_KEY_DISPLAY_LENGTH)
+        );
         enrollmentKeyRepository.save(entity);
-        return entity.getId();
+        return VpnCreatedEnrollmentKeyModel.builder()
+            .enrollmentKeyId(entity.getId())
+            .key(key)
+            .build();
+    }
+
+    public VpnEnrollmentKeyModel getValidEnrollmentKey(String key) {
+        if (isBlank(key) || !key.startsWith(ENROLLMENT_KEY_PREFIX)) {
+            return null;
+        }
+        VpnEnrollmentKey entity = enrollmentKeyRepository.findByKeyHash(
+            hashAccessToken(key)
+        );
+        if (entity == null
+            || !VpnEnrollmentKeyStatus.ACTIVE.toString().equals(entity.getStatus())
+            || (entity.getExpiredAt() != null
+                && !entity.getExpiredAt().isAfter(clock.nowDateTime()))
+            || (VpnEnrollmentKeyUsageType.ONE_TIME.toString().equals(entity.getUsageType())
+                && entity.getUsedCount() > 0)
+        ) {
+            return null;
+        }
+        return entityToModelConverter.toModel(entity);
+    }
+
+    public boolean useEnrollmentKey(long enrollmentKeyId) {
+        return enrollmentKeyRepository.updateUsedCountByIdAndUsable(
+            enrollmentKeyId,
+            VpnEnrollmentKeyUsageType.REUSABLE.toString()
+        ) > 0;
     }
 
     public void updateEnrollmentKey(

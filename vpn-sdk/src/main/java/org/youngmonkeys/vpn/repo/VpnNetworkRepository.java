@@ -17,7 +17,15 @@
 package org.youngmonkeys.vpn.repo;
 
 import com.tvd12.ezydata.database.EzyDatabaseRepository;
+import com.tvd12.ezyfox.database.annotation.EzyQuery;
 import org.youngmonkeys.vpn.entity.VpnNetwork;
 
 public interface VpnNetworkRepository
-    extends EzyDatabaseRepository<Long, VpnNetwork> {}
+    extends EzyDatabaseRepository<Long, VpnNetwork> {
+
+    @EzyQuery(
+        "SELECT e FROM VpnNetwork e " +
+            "WHERE e.name = ?0"
+    )
+    VpnNetwork findByName(String name);
+}

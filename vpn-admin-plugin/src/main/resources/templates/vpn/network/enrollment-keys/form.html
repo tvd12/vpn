@@ -112,6 +112,12 @@ vpn.saveVpnEnrollmentKey = function () {
         contentType: 'application/json',
         data: JSON.stringify(formData),
         success: function (data) {
+            if (!itemId && data && data.key) {
+                sessionStorage.setItem(
+                    'vpnCreatedEnrollmentKey',
+                    JSON.stringify({id: data.id, key: data.key})
+                );
+            }
             window.location = '/vpn/enrollment-keys/' + (itemId || data.id)
                 + vpn.getVpnLangQuery();
         },

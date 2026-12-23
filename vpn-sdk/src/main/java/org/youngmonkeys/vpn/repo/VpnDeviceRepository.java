@@ -21,8 +21,10 @@ import com.tvd12.ezyfox.database.annotation.EzyQuery;
 import com.tvd12.ezyfox.util.Next;
 import org.youngmonkeys.ezyplatform.result.UpdatedAtValueResult;
 import org.youngmonkeys.vpn.entity.VpnDevice;
+import org.youngmonkeys.vpn.result.VpnIpv4AddressResult;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 import static org.youngmonkeys.vpn.constant.VpnTableNames.TABLE_NAME_DEVICE;
@@ -59,4 +61,29 @@ public interface VpnDeviceRepository
             "ORDER BY e.updatedAt ASC"
     )
     UpdatedAtValueResult findFirstUpdatedAt();
+
+    @EzyQuery(
+        "SELECT e FROM VpnDevice e " +
+            "WHERE e.publicKey = ?0"
+    )
+    VpnDevice findByPublicKey(String publicKey);
+
+    @EzyQuery(
+        value = "SELECT e.ipv4Address FROM VpnDevice e " +
+            "WHERE e.networkId = ?0",
+        resultType = VpnIpv4AddressResult.class
+    )
+    List<VpnIpv4AddressResult> findIpv4AddressesByNetworkId(long networkId);
+
+    @EzyQuery(
+        "UPDATE VpnDevice e " +
+            "SET e.status = ?2, e.updatedAt = ?3 " +
+            "WHERE e.id = ?0 AND e.status IN ?1"
+    )
+    int updateStatusByIdAndStatusIn(
+        long id,
+        Collection<String> statuses,
+        String newStatus,
+        LocalDateTime updatedAt
+    );
 }

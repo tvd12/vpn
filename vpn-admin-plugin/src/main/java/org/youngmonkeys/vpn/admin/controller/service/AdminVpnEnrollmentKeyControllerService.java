@@ -21,9 +21,11 @@ import lombok.AllArgsConstructor;
 import org.youngmonkeys.ezyplatform.model.PaginationModel;
 import org.youngmonkeys.vpn.admin.controller.decorator.AdminVpnEnrollmentKeyModelDecorator;
 import org.youngmonkeys.vpn.admin.pagination.AdminVpnEnrollmentKeyPaginationParameterConverter;
+import org.youngmonkeys.vpn.admin.response.AdminVpnCreatedEnrollmentKeyResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnEnrollmentKeyResponse;
 import org.youngmonkeys.vpn.admin.service.AdminPaginationVpnEnrollmentKeyService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnEnrollmentKeyService;
+import org.youngmonkeys.vpn.admin.service.AdminVpnNetworkService;
 import org.youngmonkeys.vpn.model.SaveVpnEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.VpnEnrollmentKeyModel;
 import org.youngmonkeys.vpn.pagination.DefaultVpnEnrollmentKeyFilter;
@@ -34,6 +36,7 @@ import static org.youngmonkeys.ezyplatform.pagination.PaginationModelFetchers.ge
 @AllArgsConstructor
 public class AdminVpnEnrollmentKeyControllerService {
 
+    private final AdminVpnNetworkService networkService;
     private final AdminVpnEnrollmentKeyService enrollmentKeyService;
     private final AdminPaginationVpnEnrollmentKeyService paginationService;
     private final AdminVpnEnrollmentKeyPaginationParameterConverter paginationParameterConverter;
@@ -66,11 +69,19 @@ public class AdminVpnEnrollmentKeyControllerService {
         );
     }
 
-    public AdminVpnEnrollmentKeyResponse addEnrollmentKey(
+    public AdminVpnCreatedEnrollmentKeyResponse addEnrollmentKey(
         SaveVpnEnrollmentKeyModel model
     ) {
-        long enrollmentKeyId = enrollmentKeyService.addEnrollmentKey(model);
-        return getEnrollmentKeyById(enrollmentKeyId);
+        long networkId = model.getNetworkId() > 0
+            ? model.getNetworkId()
+            : networkService.getOrCreateDefaultNetwork().getId();
+        return enrollmentKeyModelDecorator.decorateCreatedEnrollmentKey(
+            enrollmentKeyService.createEnrollmentKey(
+                model.toBuilder()
+                    .networkId(networkId)
+                    .build()
+            )
+        );
     }
 
     public void updateEnrollmentKey(

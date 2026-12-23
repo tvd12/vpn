@@ -24,13 +24,39 @@
     <script>
         var vpn = {};
     </script>
+    <style>
+        .vpn-created-key {
+            direction: ltr;
+            unicode-bidi: plaintext;
+        }
+        .vpn-copy-key-button {
+            margin-inline-start: .5rem;
+            white-space: nowrap;
+        }
+    </style>
 </head>
 <body>
 <div layout:fragment="content" class="row">
+    <div class="col-12 d-none" id="vpnCreatedEnrollmentKeyBox">
+        <div class="alert alert-warning">
+            <div>[[#{enrollment_key_created_guide}]]</div>
+            <div class="d-flex align-items-center mt-2">
+                <code id="vpnCreatedEnrollmentKey" class="text-break vpn-created-key"></code>
+                <button type="button" class="btn btn-sm btn-outline-secondary vpn-copy-key-button"
+                        onclick="vpn.copyVpnCreatedEnrollmentKey();">
+                    [[#{copy}]] <i class="far fa-copy"></i>
+                </button>
+            </div>
+        </div>
+    </div>
     <div class="col-md-3 col-4"><label>[[#{id}]]:</label></div>
     <div class="col-md-9 col-8">[[${enrollmentKey.id}]]</div>
     <div class="col-md-3 col-4"><label>[[#{name}]]:</label></div>
     <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${enrollmentKey.name}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{key_prefix}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break"><code>[[${enrollmentKey.keyPrefix}]]…</code></div>
+    <div class="col-md-3 col-4"><label>[[#{used_count}]]:</label></div>
+    <div class="col-md-9 col-8">[[${enrollmentKey.usedCount}]]</div>
     <div class="col-md-3 col-4"><label>[[#{usage_type}]]:</label></div>
     <div class="col-md-9 col-8">[[${enrollmentKey.usageType != null && enrollmentKey.usageType != '' ? #messages.msg('' + #strings.toLowerCase(enrollmentKey.usageType)) : ''}]]</div>
     <div class="col-md-3 col-4"><label>[[#{tags}]]:</label></div>
@@ -57,6 +83,7 @@
 <script layout:fragment="scripts" th:inline="javascript">
 /*<![CDATA[*/
 vpn.selectedVpnEnrollmentKeyId = /*[[${enrollmentKey.id}]]*/ 0;
+ezyadmin.messages.copied = /*[[#{copied}]]*/ '';
 /*]]>*/
 ezyadmin.onEditButtonClick = function () {
     window.location = '/vpn/enrollment-keys/' + vpn.selectedVpnEnrollmentKeyId + '/edit'
@@ -88,8 +115,29 @@ ezyadmin.onPromptConfirmed = function (modalId) {
     }
 }
 
+vpn.showVpnCreatedEnrollmentKey = function () {
+    var raw = sessionStorage.getItem('vpnCreatedEnrollmentKey');
+    if (!raw) {
+        return;
+    }
+    sessionStorage.removeItem('vpnCreatedEnrollmentKey');
+    var created = JSON.parse(raw);
+    if (created.id !== vpn.selectedVpnEnrollmentKeyId || !created.key) {
+        return;
+    }
+    $('#vpnCreatedEnrollmentKey').text(created.key);
+    $('#vpnCreatedEnrollmentKeyBox').removeClass('d-none');
+}
+
+vpn.copyVpnCreatedEnrollmentKey = function () {
+    navigator.clipboard.writeText($('#vpnCreatedEnrollmentKey').text()).then(function () {
+        ezyadmin.shortToast('bg-success', ezyadmin.messages.copied);
+    });
+}
+
 $(document).ready(function () {
     vpn.formatVpnTimestamps();
+    vpn.showVpnCreatedEnrollmentKey();
 });
 </script>
 <th:block layout:fragment="post-scripts">
