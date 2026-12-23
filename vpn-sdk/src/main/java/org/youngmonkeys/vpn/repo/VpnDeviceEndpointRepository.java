@@ -17,7 +17,24 @@
 package org.youngmonkeys.vpn.repo;
 
 import com.tvd12.ezydata.database.EzyDatabaseRepository;
+import com.tvd12.ezydata.database.annotation.EzyQuery;
 import org.youngmonkeys.vpn.entity.VpnDeviceEndpoint;
 
+import java.util.Collection;
+import java.util.List;
+
 public interface VpnDeviceEndpointRepository
-    extends EzyDatabaseRepository<Long, VpnDeviceEndpoint> {}
+    extends EzyDatabaseRepository<Long, VpnDeviceEndpoint> {
+
+    @EzyQuery(
+        "SELECT e FROM VpnDeviceEndpoint e " +
+            "WHERE e.deviceId = ?0"
+    )
+    List<VpnDeviceEndpoint> findByDeviceId(long deviceId);
+
+    @EzyQuery(
+        "SELECT e FROM VpnDeviceEndpoint e " +
+            "WHERE e.deviceId IN ?0"
+    )
+    List<VpnDeviceEndpoint> findByDeviceIdIn(Collection<Long> deviceIds);
+}

@@ -21,6 +21,10 @@ import lombok.AllArgsConstructor;
 import org.youngmonkeys.ezyplatform.time.ClockProxy;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAccessRuleResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentEndpointResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentHeartbeatResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentPeerResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentPeersResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentRegisterResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnCreatedEnrollmentKeyResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceEndpointResponse;
@@ -33,9 +37,12 @@ import org.youngmonkeys.vpn.model.VpnDeviceEndpointModel;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
 import org.youngmonkeys.vpn.model.VpnEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.VpnNetworkModel;
+import org.youngmonkeys.vpn.model.VpnPeerModel;
 import org.youngmonkeys.vpn.model.VpnRegisteredDeviceModel;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @EzySingleton
 @AllArgsConstructor
@@ -174,6 +181,62 @@ public class AdminVpnModelToResponseConverter {
         return AdminVpnCreatedEnrollmentKeyResponse.builder()
             .id(model.getEnrollmentKeyId())
             .key(model.getKey())
+            .build();
+    }
+
+    public AdminVpnAgentHeartbeatResponse toAgentHeartbeatResponse(
+        VpnDeviceModel device,
+        long version
+    ) {
+        return AdminVpnAgentHeartbeatResponse.builder()
+            .status(device.getStatus())
+            .version(version)
+            .build();
+    }
+
+    public AdminVpnAgentPeersResponse toAgentPeersResponse(
+        long version,
+        boolean changed,
+        List<VpnPeerModel> peers
+    ) {
+        return AdminVpnAgentPeersResponse.builder()
+            .version(version)
+            .changed(changed)
+            .peers(
+                peers.stream()
+                    .map(this::toAgentPeerResponse)
+                    .collect(Collectors.toList())
+            )
+            .build();
+    }
+
+    public AdminVpnAgentPeerResponse toAgentPeerResponse(VpnPeerModel peer) {
+        VpnDeviceModel device = peer.getDevice();
+        return AdminVpnAgentPeerResponse.builder()
+            .deviceId(device.getId())
+            .name(device.getName())
+            .publicKey(device.getPublicKey())
+            .ipv4Address(device.getIpv4Address())
+            .allowedIps(Collections.singletonList(device.getIpv4Address() + "/32"))
+            .endpoints(
+                peer.getEndpoints()
+                    .stream()
+                    .map(this::toAgentEndpointResponse)
+                    .collect(Collectors.toList())
+            )
+            .online(peer.isOnline())
+            .outboundPorts(peer.getOutboundPorts())
+            .inboundPorts(peer.getInboundPorts())
+            .build();
+    }
+
+    public AdminVpnAgentEndpointResponse toAgentEndpointResponse(
+        VpnDeviceEndpointModel model
+    ) {
+        return AdminVpnAgentEndpointResponse.builder()
+            .endpointType(model.getEndpointType())
+            .address(model.getAddress())
+            .port(model.getPort())
             .build();
     }
 }

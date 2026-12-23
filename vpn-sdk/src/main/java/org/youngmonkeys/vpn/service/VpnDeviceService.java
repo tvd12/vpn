@@ -17,6 +17,7 @@
 package org.youngmonkeys.vpn.service;
 
 import com.tvd12.ezyfox.util.Next;
+import org.youngmonkeys.ezyplatform.exception.BadRequestException;
 import org.youngmonkeys.ezyplatform.exception.ResourceNotFoundException;
 import org.youngmonkeys.ezyplatform.time.ClockProxy;
 import org.youngmonkeys.vpn.converter.VpnEntityToModelConverter;
@@ -37,6 +38,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static com.tvd12.ezyfox.io.EzyLists.newArrayList;
+import static org.youngmonkeys.vpn.constant.VpnConstants.DEVICE_LAST_SEEN_TOUCH_INTERVAL_MILLIS;
 import static org.youngmonkeys.vpn.util.VpnKeywords.toKeywordPrefix;
 
 public class VpnDeviceService {
@@ -167,5 +169,41 @@ public class VpnDeviceService {
             toStatus,
             now
         ) > 0;
+    }
+
+    public List<VpnDeviceModel> getDevicesByNetworkIdAndStatus(
+        long networkId,
+        String status
+    ) {
+        return newArrayList(
+            deviceRepository.findByNetworkIdAndStatus(networkId, status),
+            entityToModelConverter::toModel
+        );
+    }
+
+    public void touchDevice(VpnDeviceModel device) {
+        LocalDateTime now = clock.nowDateTime();
+        long nowMillis = clock.toTimestamp(now);
+        if (nowMillis - device.getLastSeenAt() >= DEVICE_LAST_SEEN_TOUCH_INTERVAL_MILLIS) {
+            deviceRepository.updateLastSeenAtById(device.getId(), now);
+        }
+    }
+
+    public void updateDevicePublicKey(long deviceId, String publicKey) {
+        try {
+            deviceRepository.updatePublicKeyById(
+                deviceId,
+                publicKey,
+                clock.nowDateTime()
+            );
+        } catch (Exception e) {
+            VpnDevice existed = deviceRepository.findByPublicKey(publicKey);
+            if (existed != null && existed.getId() != deviceId) {
+                throw new BadRequestException(
+                    Collections.singletonMap("publicKey", "duplicated")
+                );
+            }
+            throw e;
+        }
     }
 }

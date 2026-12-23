@@ -52,7 +52,7 @@
                 [[#{source_value}]]
             </label>
             <div class="col-md-6">
-                <input type="text" name="sourceValue" id="vpnAccessRuleSourceValue" class="form-control" maxlength="255" th:value="${accessRule != null ? accessRule.sourceValue : ''}" th:placeholder="#{source_value}">
+                <input type="text" name="sourceValue" id="vpnAccessRuleSourceValue" class="form-control" dir="auto" maxlength="255" th:value="${accessRule != null ? accessRule.sourceValue : ''}" th:placeholder="#{source_value}">
             </div>
             <label class="col-md-3 col-form-label text-danger d-none" id="vpnAccessRuleSourceValueErrorLabel" for="vpnAccessRuleSourceValue">
                 <i class="far fa-times-circle"></i> <span id="vpnAccessRuleSourceValueError"></span>
@@ -78,7 +78,7 @@
                 [[#{destination_value}]]
             </label>
             <div class="col-md-6">
-                <input type="text" name="destinationValue" id="vpnAccessRuleDestinationValue" class="form-control" maxlength="255" th:value="${accessRule != null ? accessRule.destinationValue : ''}" th:placeholder="#{destination_value}">
+                <input type="text" name="destinationValue" id="vpnAccessRuleDestinationValue" class="form-control" dir="auto" maxlength="255" th:value="${accessRule != null ? accessRule.destinationValue : ''}" th:placeholder="#{destination_value}">
             </div>
             <label class="col-md-3 col-form-label text-danger d-none" id="vpnAccessRuleDestinationValueErrorLabel" for="vpnAccessRuleDestinationValue">
                 <i class="far fa-times-circle"></i> <span id="vpnAccessRuleDestinationValueError"></span>
@@ -89,7 +89,8 @@
                 [[#{ports}]]
             </label>
             <div class="col-md-6">
-                <input type="text" name="ports" id="vpnAccessRulePorts" class="form-control" maxlength="255" th:value="${accessRule != null ? accessRule.ports : ''}" th:placeholder="#{ports}">
+                <input type="text" name="ports" id="vpnAccessRulePorts" class="form-control" style="direction: ltr; unicode-bidi: plaintext" maxlength="255" th:value="${accessRule != null ? accessRule.ports : ''}" placeholder="*">
+                <small class="text-muted">[[#{ports_guide}]]</small>
             </div>
             <label class="col-md-3 col-form-label text-danger d-none" id="vpnAccessRulePortsErrorLabel" for="vpnAccessRulePorts">
                 <i class="far fa-times-circle"></i> <span id="vpnAccessRulePortsError"></span>
@@ -139,6 +140,8 @@
 vpn.saveVpnAccessRule = function () {
     var formData = ezyadmin.formDataToObject('vpnAccessRuleForm');
     vpn.readVpnDateInputs('vpnAccessRuleForm', formData);
+    ezyadmin.setActualFormFieldDataById(formData, 'vpnAccessRuleSourceValue');
+    ezyadmin.setActualFormFieldDataById(formData, 'vpnAccessRuleDestinationValue');
     formData.networkId = parseInt(formData.networkId) || 0;
     formData.priority = parseInt(formData.priority) || 0;
     var itemId = vpn.selectedVpnAccessRuleId;
@@ -158,6 +161,24 @@ vpn.saveVpnAccessRule = function () {
         }
     });
 }
+
+vpn.toggleVpnAccessRuleValueAutocomplete = function (typeInputId, valueInputId) {
+    var isDevice = $('#' + typeInputId).val() === 'DEVICE';
+    $('#' + valueInputId).autocomplete('option', 'disabled', !isDevice);
+}
+
+vpn.initVpnAccessRuleValueInput = function (typeInputId, valueInputId) {
+    vpn.registerVpnDeviceAutocomplete(valueInputId);
+    $(document).ready(function () {
+        vpn.toggleVpnAccessRuleValueAutocomplete(typeInputId, valueInputId);
+        $('#' + typeInputId).on('change', function () {
+            vpn.toggleVpnAccessRuleValueAutocomplete(typeInputId, valueInputId);
+        });
+    });
+}
+
+vpn.initVpnAccessRuleValueInput('vpnAccessRuleSourceType', 'vpnAccessRuleSourceValue');
+vpn.initVpnAccessRuleValueInput('vpnAccessRuleDestinationType', 'vpnAccessRuleDestinationValue');
 
 $(document).ready(function () {
     vpn.initVpnDateInputs('vpnAccessRuleForm');

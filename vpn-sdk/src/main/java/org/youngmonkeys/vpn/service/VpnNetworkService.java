@@ -136,4 +136,13 @@ public class VpnNetworkService {
         }
         return entityToModelConverter.toModel(entity);
     }
+
+    public void increasePeerVersion(long networkId) {
+        networkRepository.updatePeerVersionIncrementById(networkId);
+    }
+
+    public long getPeerVersion(long networkId) {
+        VpnNetwork entity = networkRepository.findById(networkId);
+        return entity != null ? entity.getPeerVersion() : 0L;
+    }
 }

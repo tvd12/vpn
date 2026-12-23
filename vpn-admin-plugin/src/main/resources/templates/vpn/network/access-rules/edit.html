@@ -38,6 +38,8 @@ vpn.selectedVpnAccessRuleId = /*[[${accessRule.id}]]*/ 0;
 </script>
 <th:block layout:fragment="post-scripts">
     <th:block th:replace="~{vpn/network/scripts :: common}"/>
+    <th:block th:replace="~{scripts/suggestion :: input}"/>
+    <th:block th:replace="~{vpn/scripts/suggestion :: vpn-device}"/>
     <th:block th:replace="~{vpn/network/access-rules/form :: scripts}"/>
 </th:block>
 </body>

@@ -26,9 +26,12 @@ import org.youngmonkeys.vpn.repo.VpnAccessRuleRepository;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import static com.tvd12.ezyfox.io.EzyLists.newArrayList;
 
 public class VpnAccessRuleService {
 
@@ -110,5 +113,15 @@ public class VpnAccessRuleService {
             throw new ResourceNotFoundException("accessRule");
         }
         return entity;
+    }
+
+    public List<VpnAccessRuleModel> getAccessRulesByNetworkIdAndStatus(
+        long networkId,
+        String status
+    ) {
+        return newArrayList(
+            accessRuleRepository.findByNetworkIdAndStatus(networkId, status),
+            entityToModelConverter::toModel
+        );
     }
 }

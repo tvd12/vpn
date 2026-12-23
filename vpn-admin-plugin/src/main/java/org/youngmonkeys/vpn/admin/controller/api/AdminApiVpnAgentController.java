@@ -16,17 +16,24 @@
 
 package org.youngmonkeys.vpn.admin.controller.api;
 
+import com.tvd12.ezyhttp.core.response.ResponseEntity;
 import com.tvd12.ezyhttp.server.core.annotation.Api;
 import com.tvd12.ezyhttp.server.core.annotation.Controller;
 import com.tvd12.ezyhttp.server.core.annotation.DoGet;
 import com.tvd12.ezyhttp.server.core.annotation.DoPost;
+import com.tvd12.ezyhttp.server.core.annotation.DoPut;
 import com.tvd12.ezyhttp.server.core.annotation.RequestBody;
 import com.tvd12.ezyhttp.server.core.annotation.RequestHeader;
+import com.tvd12.ezyhttp.server.core.annotation.RequestParam;
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.vpn.admin.controller.service.AdminVpnAgentControllerService;
 import org.youngmonkeys.vpn.admin.converter.AdminVpnRequestToModelConverter;
+import org.youngmonkeys.vpn.admin.request.AdminVpnAgentHeartbeatRequest;
+import org.youngmonkeys.vpn.admin.request.AdminVpnAgentKeyRequest;
 import org.youngmonkeys.vpn.admin.request.AdminVpnAgentRegisterRequest;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentHeartbeatResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentPeersResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentRegisterResponse;
 import org.youngmonkeys.vpn.admin.validator.AdminVpnAgentValidator;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
@@ -34,7 +41,10 @@ import org.youngmonkeys.vpn.model.VpnDeviceTokenModel;
 import org.youngmonkeys.vpn.model.VpnEnrollmentKeyModel;
 
 import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_ENROLL;
+import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_HEARTBEAT;
+import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_KEY;
 import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_ME;
+import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_PEERS;
 import static org.youngmonkeys.vpn.constant.VpnConstants.HEADER_NAME_DEVICE_TOKEN;
 import static org.youngmonkeys.vpn.constant.VpnConstants.HEADER_NAME_ENROLLMENT_KEY;
 
@@ -69,5 +79,55 @@ public class AdminApiVpnAgentController {
             requestToModelConverter.toRegisterDeviceModel(request),
             key
         );
+    }
+
+    @DoPut(URI_AGENT_HEARTBEAT)
+    public AdminVpnAgentHeartbeatResponse agentHeartbeatPut(
+        @RequestHeader(HEADER_NAME_DEVICE_TOKEN) String deviceToken,
+        @RequestBody AdminVpnAgentHeartbeatRequest request
+    ) {
+        VpnDeviceTokenModel token = agentValidator.validateDeviceToken(deviceToken);
+        VpnDeviceModel device = agentValidator.validateAgentDevice(
+            token.getDeviceId()
+        );
+        agentValidator.validateHeartbeatRequest(request);
+        return agentControllerService.heartbeat(
+            token,
+            device,
+            requestToModelConverter.toSaveDeviceEndpointModels(
+                device.getId(),
+                request
+            )
+        );
+    }
+
+    @DoGet(URI_AGENT_PEERS)
+    public AdminVpnAgentPeersResponse agentPeersGet(
+        @RequestHeader(HEADER_NAME_DEVICE_TOKEN) String deviceToken,
+        @RequestParam(value = "version", defaultValue = "-1") long version
+    ) {
+        VpnDeviceTokenModel token = agentValidator.validateDeviceToken(deviceToken);
+        VpnDeviceModel device = agentValidator.validateAgentDevice(
+            token.getDeviceId()
+        );
+        return agentControllerService.getPeers(token, device, version);
+    }
+
+    @DoPut(URI_AGENT_KEY)
+    public ResponseEntity agentKeyPut(
+        @RequestHeader(HEADER_NAME_DEVICE_TOKEN) String deviceToken,
+        @RequestBody AdminVpnAgentKeyRequest request
+    ) {
+        VpnDeviceTokenModel token = agentValidator.validateDeviceToken(deviceToken);
+        VpnDeviceModel device = agentValidator.validateAgentDevice(
+            token.getDeviceId()
+        );
+        agentValidator.validateKeyRequest(request, device.getId());
+        agentControllerService.updateDeviceKey(
+            token,
+            device,
+            request.getPublicKey().trim()
+        );
+        return ResponseEntity.noContent();
     }
 }

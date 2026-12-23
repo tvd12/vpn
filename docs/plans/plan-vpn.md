@@ -1,6 +1,6 @@
 # Plan: VPN mesh (2 máy thông nhau qua WireGuard, EzyPlatform điều phối)
 
-Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1–6 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender, 3 màn admin, màn settings, xác thực device token, đăng ký thiết bị, cấp IP, mạng mặc định, enrollment key, duyệt/tắt/thu hồi thiết bị), chưa build/test. Tiếp theo là bước 7 (heartbeat, danh sách peer, đổi key, `peer_version`). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
+Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1–7 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender, 3 màn admin, màn settings, xác thực device token, đăng ký thiết bị, cấp IP, mạng mặc định, enrollment key, duyệt/tắt/thu hồi thiết bị, heartbeat, danh sách peer theo luật, đổi key, `peer_version`), chưa build/test. Phần server của giai đoạn 1 đã đủ API cho agent. Tiếp theo là bước 8 (agent Go phần 1). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
 
 ## 1. Bối cảnh
 
@@ -128,9 +128,9 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 ## 10. Agent API (admin plugin, `/vpn/api/v1/agent`)
 
 - `POST /register`: header là admin token hoặc enrollment key. Body: `name`, `hostname`, `os`, `agentVersion`, `publicKey`. Trả về `deviceId`, `deviceToken`, `ipv4Address`, `networkCidr`, `mtu`, `stunServers`, `pollIntervalSeconds`.
-- `PUT /heartbeat`: dùng device token. Body là danh sách endpoint. Trả về `version`.
-- `GET /peers?version=`: dùng device token. Trả về các peer gồm `publicKey`, `allowedIps`, `endpoints`, `name`, `online`, kèm `version`.
-- `PUT /key`: dùng device token. Body là `publicKey` mới.
+- `PUT /heartbeat`: dùng device token. Body `{endpoints: [{endpointType: LOCAL|STUN, address, port}]}` (tối đa 16, address là IP literal). Thay toàn bộ endpoint của thiết bị; có thay đổi thì tăng `peer_version`. Trả về `{status, version}`.
+- `GET /peers?version=`: dùng device token. Nếu `version` bằng `peer_version` hiện tại thì trả `{version, changed: false, peers: []}` ngay (poll có điều kiện, chưa giữ kết nối kiểu long-poll). Ngược lại trả `{version, changed: true, peers: [{deviceId, name, publicKey, ipv4Address, allowedIps, endpoints, online, outboundPorts, inboundPorts}]}`. Thiết bị không ở `ACTIVE` nhận danh sách rỗng.
+- `PUT /key`: dùng device token. Body `{publicKey}`. Trả 204 và tăng `peer_version`.
 - `GET /me` (đã có từ bước 5): dùng device token. Trả về `id`, `networkId`, `name`, `ipv4Address`, `status`.
 - Header device token: `X-Vpn-Device-Token`. Mọi URI ở đây phải có trong `AdminVpnAgentUris.AUTO_PASS_URIS`.
 
@@ -310,3 +310,12 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 - Khoá đăng ký: tạo xong trả `{id, key}`; JS lưu vào `sessionStorage` rồi màn chi tiết hiện khoá một lần kèm nút sao chép, sau đó xoá khỏi `sessionStorage`. Màn chi tiết có thêm tiền tố khoá và số lần đã dùng.
 - Khoá đăng ký và luật truy cập tạo với `networkId = 0` thì gán mạng mặc định (controller service).
 - Bước 7 cần nhớ: mọi thay đổi ảnh hưởng tới danh sách peer (duyệt, tắt, thu hồi, sửa tag, đổi key, thêm/sửa/xoá luật) phải tăng `peer_version` của mạng; URI agent mới phải thêm vào `AdminVpnAgentUris.AUTO_PASS_URIS`.
+
+### Bước 7 (2026-12-23): xong phần code, chưa build/test
+- `peer_version`: `VpnNetworkService.increasePeerVersion(networkId)` (một câu UPDATE `peer_version + 1`, không đổi `updated_at`) và `getPeerVersion(networkId)`. Tăng khi: đăng ký/enroll thiết bị, sửa tên/tag, duyệt, tắt, thu hồi, đổi key, endpoint của thiết bị ACTIVE thay đổi, thêm/sửa/xoá luật truy cập.
+- Heartbeat: `VpnDeviceEndpointService.replaceDeviceEndpoints` so khoá `type|address|port`, chỉ xoá/thêm phần khác nhau và trả `true` khi có đổi. `VpnDeviceService.touchDevice` chỉ ghi `last_seen_at` khi đã quá 30 giây (`DEVICE_LAST_SEEN_TOUCH_INTERVAL_MILLIS`). Agent chỉ được gửi `LOCAL`/`STUN`; `RELAY` để giai đoạn 2.
+- `VpnPeerService.getPeers(device, offlineAfterSeconds)`: lấy luật ACTIVE của mạng (index `network_id, status, priority, id`) và thiết bị ACTIVE của mạng (index `network_id, status, id`). Một máy khác là peer khi có ít nhất một luật nối 2 máy theo một trong hai chiều (WireGuard cần cả hai bên biết nhau). `outboundPorts` = port máy này được mở tới peer, `inboundPorts` = port peer được mở tới máy này; `["*"]` nghĩa là mọi port, `[]` nghĩa là chiều đó không được phép. Agent (bước 10) phải tự chặn chiều vào theo `inboundPorts`. Luật chưa có kiểu "chặn" nên `priority` chưa ảnh hưởng kết quả.
+- So khớp đích: `ALL` luôn khớp; `TAG` so với tag của thiết bị (tách dấu phẩy, bỏ khoảng trắng, không phân biệt hoa thường, `VpnAccessRules.toTagSet`); `DEVICE` so với id thiết bị dạng chuỗi.
+- `online` = `last_seen_at` trong `vpn_device_offline_after_seconds`. Trạng thái online đổi không tăng `peer_version`, nên agent chỉ thấy `online` mới khi danh sách đổi vì lý do khác; giá trị này chỉ để hiển thị.
+- Luật truy cập: `sourceValue`/`destinationValue` bắt buộc khi loại là `TAG`/`DEVICE`, `DEVICE` phải là id số. `ports` rỗng được lưu thành `*`; ngược lại là danh sách cổng hoặc khoảng `a-b` (1–65535), bỏ khoảng trắng khi lưu. Form có autocomplete thiết bị (chỉ bật khi loại là `DEVICE`, gửi id trong `Tên<id>`); sửa một luật cũ thì ô hiện id, chưa hiện tên.
+- `GET /peers` chưa giữ kết nối (long-poll thật). Agent poll theo `pollIntervalSeconds` và gửi `version` đã biết; khi cần nối nhanh hơn thì làm long-poll async hoặc socket plugin ở giai đoạn 2.

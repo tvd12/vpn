@@ -26,6 +26,7 @@ import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceResponse;
 import org.youngmonkeys.vpn.admin.service.AdminPaginationVpnDeviceService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnDeviceService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnDeviceTokenService;
+import org.youngmonkeys.vpn.admin.service.AdminVpnNetworkService;
 import org.youngmonkeys.vpn.entity.VpnDeviceStatus;
 import org.youngmonkeys.vpn.model.SaveVpnDeviceModel;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
@@ -42,6 +43,7 @@ import static org.youngmonkeys.ezyplatform.pagination.PaginationModelFetchers.ge
 @AllArgsConstructor
 public class AdminVpnDeviceControllerService {
 
+    private final AdminVpnNetworkService networkService;
     private final AdminVpnDeviceService deviceService;
     private final AdminVpnDeviceTokenService deviceTokenService;
     private final AdminPaginationVpnDeviceService paginationService;
@@ -92,6 +94,7 @@ public class AdminVpnDeviceControllerService {
                 .status(device.getStatus())
                 .build()
         );
+        networkService.increasePeerVersion(device.getNetworkId());
     }
 
     public void approveDevice(long deviceId) {
@@ -134,7 +137,7 @@ public class AdminVpnDeviceControllerService {
         Collection<String> fromStatuses,
         VpnDeviceStatus toStatus
     ) {
-        deviceService.getDeviceByIdOrThrow(deviceId);
+        VpnDeviceModel device = deviceService.getDeviceByIdOrThrow(deviceId);
         boolean changed = deviceService.updateDeviceStatus(
             deviceId,
             fromStatuses,
@@ -145,5 +148,6 @@ public class AdminVpnDeviceControllerService {
                 singletonMap("status", "invalid")
             );
         }
+        networkService.increasePeerVersion(device.getNetworkId());
     }
 }

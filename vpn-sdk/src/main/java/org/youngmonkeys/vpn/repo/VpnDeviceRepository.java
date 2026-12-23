@@ -86,4 +86,24 @@ public interface VpnDeviceRepository
         String newStatus,
         LocalDateTime updatedAt
     );
+
+    @EzyQuery(
+        "SELECT e FROM VpnDevice e " +
+            "WHERE e.networkId = ?0 AND e.status = ?1"
+    )
+    List<VpnDevice> findByNetworkIdAndStatus(long networkId, String status);
+
+    @EzyQuery(
+        "UPDATE VpnDevice e " +
+            "SET e.lastSeenAt = ?1 " +
+            "WHERE e.id = ?0"
+    )
+    int updateLastSeenAtById(long id, LocalDateTime lastSeenAt);
+
+    @EzyQuery(
+        "UPDATE VpnDevice e " +
+            "SET e.publicKey = ?1, e.keyUpdatedAt = ?2, e.updatedAt = ?2 " +
+            "WHERE e.id = ?0"
+    )
+    int updatePublicKeyById(long id, String publicKey, LocalDateTime updatedAt);
 }

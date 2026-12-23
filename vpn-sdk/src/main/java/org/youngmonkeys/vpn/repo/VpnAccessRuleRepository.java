@@ -17,7 +17,18 @@
 package org.youngmonkeys.vpn.repo;
 
 import com.tvd12.ezydata.database.EzyDatabaseRepository;
+import com.tvd12.ezydata.database.annotation.EzyQuery;
 import org.youngmonkeys.vpn.entity.VpnAccessRule;
 
+import java.util.List;
+
 public interface VpnAccessRuleRepository
-    extends EzyDatabaseRepository<Long, VpnAccessRule> {}
+    extends EzyDatabaseRepository<Long, VpnAccessRule> {
+
+    @EzyQuery(
+        "SELECT e FROM VpnAccessRule e " +
+            "WHERE e.networkId = ?0 AND e.status = ?1 " +
+            "ORDER BY e.priority ASC, e.id ASC"
+    )
+    List<VpnAccessRule> findByNetworkIdAndStatus(long networkId, String status);
+}

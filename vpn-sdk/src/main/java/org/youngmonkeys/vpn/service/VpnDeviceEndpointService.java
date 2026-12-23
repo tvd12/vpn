@@ -26,6 +26,9 @@ import org.youngmonkeys.vpn.repo.VpnDeviceEndpointRepository;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -110,5 +113,72 @@ public class VpnDeviceEndpointService {
             throw new ResourceNotFoundException("deviceEndpoint");
         }
         return entity;
+    }
+
+    public boolean replaceDeviceEndpoints(
+        long deviceId,
+        List<SaveVpnDeviceEndpointModel> endpoints
+    ) {
+        List<VpnDeviceEndpoint> existedEntities = deviceEndpointRepository
+            .findByDeviceId(deviceId);
+        Map<String, VpnDeviceEndpoint> existedByKey = new HashMap<>();
+        for (VpnDeviceEndpoint entity : existedEntities) {
+            existedByKey.put(
+                toEndpointKey(
+                    entity.getEndpointType(),
+                    entity.getAddress(),
+                    entity.getPort()
+                ),
+                entity
+            );
+        }
+        Map<String, SaveVpnDeviceEndpointModel> newByKey = new LinkedHashMap<>();
+        for (SaveVpnDeviceEndpointModel model : endpoints) {
+            newByKey.put(
+                toEndpointKey(
+                    model.getEndpointType(),
+                    model.getAddress(),
+                    model.getPort()
+                ),
+                model
+            );
+        }
+        List<Long> removedIds = existedByKey.entrySet()
+            .stream()
+            .filter(it -> !newByKey.containsKey(it.getKey()))
+            .map(it -> it.getValue().getId())
+            .collect(Collectors.toList());
+        List<VpnDeviceEndpoint> addedEntities = newByKey.entrySet()
+            .stream()
+            .filter(it -> !existedByKey.containsKey(it.getKey()))
+            .map(it -> modelToEntityConverter.toEntity(it.getValue()))
+            .collect(Collectors.toList());
+        if (!removedIds.isEmpty()) {
+            deviceEndpointRepository.deleteByIds(removedIds);
+        }
+        if (!addedEntities.isEmpty()) {
+            deviceEndpointRepository.save(addedEntities);
+        }
+        return !removedIds.isEmpty() || !addedEntities.isEmpty();
+    }
+
+    public Map<Long, List<VpnDeviceEndpointModel>> getDeviceEndpointsMapByDeviceIds(
+        Collection<Long> deviceIds
+    ) {
+        if (deviceIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return deviceEndpointRepository.findByDeviceIdIn(deviceIds)
+            .stream()
+            .map(entityToModelConverter::toModel)
+            .collect(Collectors.groupingBy(VpnDeviceEndpointModel::getDeviceId));
+    }
+
+    private static String toEndpointKey(
+        String endpointType,
+        String address,
+        long port
+    ) {
+        return endpointType + "|" + address + "|" + port;
     }
 }

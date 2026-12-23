@@ -79,6 +79,7 @@ public class AdminVpnAccessRuleControllerService {
                 .networkId(networkId)
                 .build()
         );
+        networkService.increasePeerVersion(networkId);
         return getAccessRuleById(accessRuleId);
     }
 
@@ -86,11 +87,16 @@ public class AdminVpnAccessRuleControllerService {
         long accessRuleId,
         SaveVpnAccessRuleModel model
     ) {
+        VpnAccessRuleModel accessRule = accessRuleService
+            .getAccessRuleByIdOrThrow(accessRuleId);
         accessRuleService.updateAccessRule(accessRuleId, model);
+        networkService.increasePeerVersion(accessRule.getNetworkId());
     }
 
     public void deleteAccessRule(long accessRuleId) {
-        accessRuleService.getAccessRuleByIdOrThrow(accessRuleId);
+        VpnAccessRuleModel accessRule = accessRuleService
+            .getAccessRuleByIdOrThrow(accessRuleId);
         accessRuleService.deleteAccessRule(accessRuleId);
+        networkService.increasePeerVersion(accessRule.getNetworkId());
     }
 }

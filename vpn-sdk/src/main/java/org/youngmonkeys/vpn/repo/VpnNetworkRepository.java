@@ -28,4 +28,11 @@ public interface VpnNetworkRepository
             "WHERE e.name = ?0"
     )
     VpnNetwork findByName(String name);
+
+    @EzyQuery(
+        "UPDATE VpnNetwork e " +
+            "SET e.peerVersion = e.peerVersion + 1 " +
+            "WHERE e.id = ?0"
+    )
+    int updatePeerVersionIncrementById(long id);
 }

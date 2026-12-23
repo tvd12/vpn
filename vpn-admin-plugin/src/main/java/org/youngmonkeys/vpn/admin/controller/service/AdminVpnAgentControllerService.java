@@ -21,19 +21,26 @@ import com.tvd12.ezyhttp.server.core.annotation.Service;
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.vpn.admin.controller.decorator.AdminVpnAgentModelDecorator;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentHeartbeatResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentPeersResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentRegisterResponse;
+import org.youngmonkeys.vpn.admin.service.AdminVpnDeviceEndpointService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnDeviceRegistrationService;
+import org.youngmonkeys.vpn.admin.service.AdminVpnDeviceService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnDeviceTokenService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnEnrollmentKeyService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnNetworkService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnSettingService;
 import org.youngmonkeys.vpn.entity.VpnDeviceStatus;
+import org.youngmonkeys.vpn.model.SaveVpnDeviceEndpointModel;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
 import org.youngmonkeys.vpn.model.VpnDeviceTokenModel;
 import org.youngmonkeys.vpn.model.VpnEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.VpnNetworkModel;
 import org.youngmonkeys.vpn.model.VpnRegisterDeviceModel;
 import org.youngmonkeys.vpn.model.VpnRegisteredDeviceModel;
+
+import java.util.List;
 
 import static java.util.Collections.singletonMap;
 import static org.youngmonkeys.ezyplatform.constant.CommonTableNames.TABLE_NAME_ADMIN;
@@ -44,6 +51,8 @@ import static org.youngmonkeys.vpn.constant.VpnTableNames.TABLE_NAME_ENROLLMENT_
 public class AdminVpnAgentControllerService {
 
     private final AdminVpnNetworkService networkService;
+    private final AdminVpnDeviceService deviceService;
+    private final AdminVpnDeviceEndpointService deviceEndpointService;
     private final AdminVpnSettingService settingService;
     private final AdminVpnDeviceTokenService deviceTokenService;
     private final AdminVpnEnrollmentKeyService enrollmentKeyService;
@@ -108,9 +117,53 @@ public class AdminVpnAgentControllerService {
                 network,
                 settingService.getDeviceTokenExpirationDays()
             );
+        networkService.increasePeerVersion(network.getId());
         return agentModelDecorator.decorateAgentRegistration(
             registeredDevice,
             network
         );
+    }
+
+    public AdminVpnAgentHeartbeatResponse heartbeat(
+        VpnDeviceTokenModel token,
+        VpnDeviceModel device,
+        List<SaveVpnDeviceEndpointModel> endpoints
+    ) {
+        deviceTokenService.touchDeviceToken(token);
+        deviceService.touchDevice(device);
+        boolean changed = deviceEndpointService.replaceDeviceEndpoints(
+            device.getId(),
+            endpoints
+        );
+        if (changed && VpnDeviceStatus.ACTIVE.toString().equals(device.getStatus())) {
+            networkService.increasePeerVersion(device.getNetworkId());
+        }
+        return agentModelDecorator.decorateAgentHeartbeat(
+            device,
+            networkService.getPeerVersion(device.getNetworkId())
+        );
+    }
+
+    public AdminVpnAgentPeersResponse getPeers(
+        VpnDeviceTokenModel token,
+        VpnDeviceModel device,
+        long knownVersion
+    ) {
+        deviceTokenService.touchDeviceToken(token);
+        long version = networkService.getPeerVersion(device.getNetworkId());
+        if (knownVersion == version) {
+            return agentModelDecorator.decorateAgentUnchangedPeers(version);
+        }
+        return agentModelDecorator.decorateAgentPeers(device, version);
+    }
+
+    public void updateDeviceKey(
+        VpnDeviceTokenModel token,
+        VpnDeviceModel device,
+        String publicKey
+    ) {
+        deviceTokenService.touchDeviceToken(token);
+        deviceService.updateDevicePublicKey(device.getId(), publicKey);
+        networkService.increasePeerVersion(device.getNetworkId());
     }
 }

@@ -20,16 +20,22 @@ import com.tvd12.ezyfox.bean.annotation.EzySingleton;
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.vpn.admin.converter.AdminVpnModelToResponseConverter;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentHeartbeatResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentPeersResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAgentRegisterResponse;
+import org.youngmonkeys.vpn.admin.service.AdminVpnPeerService;
 import org.youngmonkeys.vpn.admin.service.AdminVpnSettingService;
 import org.youngmonkeys.vpn.model.VpnDeviceModel;
 import org.youngmonkeys.vpn.model.VpnNetworkModel;
 import org.youngmonkeys.vpn.model.VpnRegisteredDeviceModel;
 
+import java.util.Collections;
+
 @EzySingleton
 @AllArgsConstructor
 public class AdminVpnAgentModelDecorator {
 
+    private final AdminVpnPeerService peerService;
     private final AdminVpnSettingService settingService;
     private final AdminVpnModelToResponseConverter modelToResponseConverter;
 
@@ -49,6 +55,35 @@ public class AdminVpnAgentModelDecorator {
             settingService.getTunMtu(),
             settingService.getStunServers(),
             settingService.getPollIntervalSeconds()
+        );
+    }
+
+    public AdminVpnAgentHeartbeatResponse decorateAgentHeartbeat(
+        VpnDeviceModel device,
+        long version
+    ) {
+        return modelToResponseConverter.toAgentHeartbeatResponse(device, version);
+    }
+
+    public AdminVpnAgentPeersResponse decorateAgentPeers(
+        VpnDeviceModel device,
+        long version
+    ) {
+        return modelToResponseConverter.toAgentPeersResponse(
+            version,
+            true,
+            peerService.getPeers(
+                device,
+                settingService.getDeviceOfflineAfterSeconds()
+            )
+        );
+    }
+
+    public AdminVpnAgentPeersResponse decorateAgentUnchangedPeers(long version) {
+        return modelToResponseConverter.toAgentPeersResponse(
+            version,
+            false,
+            Collections.emptyList()
         );
     }
 }

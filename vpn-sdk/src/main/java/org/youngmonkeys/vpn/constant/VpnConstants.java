@@ -47,6 +47,8 @@ public final class VpnConstants {
     public static final int MAX_IP_ALLOCATION_ATTEMPTS = 5;
     public static final String HEADER_NAME_DEVICE_TOKEN = "X-Vpn-Device-Token";
     public static final long DEVICE_TOKEN_TOUCH_INTERVAL_MILLIS = 60 * 1000L;
+    public static final long DEVICE_LAST_SEEN_TOUCH_INTERVAL_MILLIS = 30 * 1000L;
+    public static final String ALL_PORTS = "*";
     public static final List<String> DEFAULT_STUN_SERVERS =
         Collections.unmodifiableList(
             Arrays.asList(

@@ -23,20 +23,27 @@ import org.youngmonkeys.vpn.admin.request.AdminSaveVpnAccessRuleRequest;
 import org.youngmonkeys.vpn.admin.request.AdminSaveVpnDeviceRequest;
 import org.youngmonkeys.vpn.admin.request.AdminSaveVpnEnrollmentKeyRequest;
 import org.youngmonkeys.vpn.admin.request.AdminSaveVpnNetworkRequest;
+import org.youngmonkeys.vpn.admin.request.AdminVpnAgentHeartbeatRequest;
 import org.youngmonkeys.vpn.admin.request.AdminVpnAgentRegisterRequest;
 import org.youngmonkeys.vpn.entity.VpnAccessRuleStatus;
+import org.youngmonkeys.vpn.entity.VpnDeviceEndpointStatus;
 import org.youngmonkeys.vpn.entity.VpnDeviceStatus;
 import org.youngmonkeys.vpn.entity.VpnEnrollmentKeyStatus;
 import org.youngmonkeys.vpn.entity.VpnNetworkStatus;
 import org.youngmonkeys.vpn.model.SaveVpnAccessRuleModel;
+import org.youngmonkeys.vpn.model.SaveVpnDeviceEndpointModel;
 import org.youngmonkeys.vpn.model.SaveVpnDeviceModel;
 import org.youngmonkeys.vpn.model.SaveVpnEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.SaveVpnNetworkModel;
 import org.youngmonkeys.vpn.model.VpnRegisterDeviceModel;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 import static com.tvd12.ezyfox.io.EzyStrings.isBlank;
 import static org.youngmonkeys.ezyplatform.util.StringConverters.toNotNull;
 import static org.youngmonkeys.ezyplatform.util.StringConverters.trimOrNull;
+import static org.youngmonkeys.vpn.constant.VpnConstants.ALL_PORTS;
 
 @EzySingleton
 @AllArgsConstructor
@@ -83,7 +90,11 @@ public class AdminVpnRequestToModelConverter {
             .sourceValue(trimOrNull(request.getSourceValue()))
             .destinationType(trimOrNull(request.getDestinationType()))
             .destinationValue(trimOrNull(request.getDestinationValue()))
-            .ports(toNotNull(trimOrNull(request.getPorts())))
+            .ports(
+                isBlank(request.getPorts())
+                    ? ALL_PORTS
+                    : request.getPorts().replace(" ", "")
+            )
             .priority(request.getPriority())
             .status(
                 isBlank(request.getStatus())
@@ -122,5 +133,22 @@ public class AdminVpnRequestToModelConverter {
             .agentVersion(trimOrNull(request.getAgentVersion()))
             .publicKey(trimOrNull(request.getPublicKey()))
             .build();
+    }
+
+    public List<SaveVpnDeviceEndpointModel> toSaveDeviceEndpointModels(
+        long deviceId,
+        AdminVpnAgentHeartbeatRequest request
+    ) {
+        return request.getEndpoints()
+            .stream()
+            .map(it -> SaveVpnDeviceEndpointModel.builder()
+                .deviceId(deviceId)
+                .endpointType(it.getEndpointType().trim())
+                .address(it.getAddress().trim())
+                .port(it.getPort())
+                .status(VpnDeviceEndpointStatus.ACTIVE.toString())
+                .build()
+            )
+            .collect(Collectors.toList());
     }
 }
