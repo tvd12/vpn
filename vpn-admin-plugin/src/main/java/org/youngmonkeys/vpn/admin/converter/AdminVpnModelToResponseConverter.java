@@ -20,6 +20,7 @@ import com.tvd12.ezyfox.bean.annotation.EzySingleton;
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.ezyplatform.time.ClockProxy;
 import org.youngmonkeys.vpn.admin.response.AdminVpnAccessRuleResponse;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceEndpointResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceResponse;
 import org.youngmonkeys.vpn.admin.response.AdminVpnEnrollmentKeyResponse;
@@ -125,6 +126,18 @@ public class AdminVpnModelToResponseConverter {
             .status(model.getStatus())
             .createdAt(model.getCreatedAt())
             .updatedAt(model.getUpdatedAt())
+            .build();
+    }
+
+    public AdminVpnAgentDeviceResponse toAgentDeviceResponse(
+        VpnDeviceModel model
+    ) {
+        return AdminVpnAgentDeviceResponse.builder()
+            .id(model.getId())
+            .networkId(model.getNetworkId())
+            .name(model.getName())
+            .ipv4Address(model.getIpv4Address())
+            .status(model.getStatus())
             .build();
     }
 }

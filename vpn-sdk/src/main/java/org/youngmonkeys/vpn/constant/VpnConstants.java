@@ -38,6 +38,9 @@ public final class VpnConstants {
     public static final int DEFAULT_DEVICE_TOKEN_EXPIRATION_DAYS = 365;
     public static final int DEFAULT_POLL_INTERVAL_SECONDS = 15;
     public static final int DEFAULT_TUN_MTU = 1420;
+    public static final String DEVICE_TOKEN_PREFIX = "vpnd_";
+    public static final String HEADER_NAME_DEVICE_TOKEN = "X-Vpn-Device-Token";
+    public static final long DEVICE_TOKEN_TOUCH_INTERVAL_MILLIS = 60 * 1000L;
     public static final List<String> DEFAULT_STUN_SERVERS =
         Collections.unmodifiableList(
             Arrays.asList(

@@ -1,6 +1,6 @@
 # Plan: VPN mesh (2 máy thông nhau qua WireGuard, EzyPlatform điều phối)
 
-Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1–4 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender, 3 màn admin, màn settings), chưa build/test. Tiếp theo là bước 5 (xác thực device token cho agent API). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
+Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1–5 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender, 3 màn admin, màn settings, xác thực device token), chưa build/test. Tiếp theo là bước 6 (đăng ký thiết bị, cấp IP, mạng mặc định, enrollment key). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
 
 ## 1. Bối cảnh
 
@@ -91,7 +91,7 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 ## 6. Tích hợp
 
 - Đăng nhập: agent dùng cùng luồng với EzyLogin CLI (`~/.claude/skills/ezylogin-cli`) để lấy admin token. Cần kiểm tra luồng đó cho client_id riêng của `vpn-agent`.
-- Xác thực device token ở admin plugin: các API `/api/v1/vpn/agent/**` không dùng phiên admin mà dùng device token. Ở bước 5 phải đọc cách ezyplatform-admin cho API bỏ qua xác thực admin (annotation hoặc interceptor) rồi tự kiểm token trong validator.
+- Xác thực device token ở admin plugin: các API `/vpn/api/v1/agent/**` không dùng phiên admin mà dùng device token trong header `X-Vpn-Device-Token`. URI được đăng ký vào `AdminAutoPassUriTemplateManager` (giống recorder của plugin `meeting`), token được kiểm trong `AdminVpnAgentValidator`.
 - Giai đoạn 2:
   - Web plugin để user thường tự thêm máy.
   - App Mac/iOS dùng `NEPacketTunnelProvider` và WireGuardKit, gọi cùng agent API.
@@ -125,12 +125,14 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 - Mạng (`/networks`): giai đoạn 1 chỉ xem và sửa mạng mặc định.
 - Settings (`/settings`), có index appender cho thiết bị.
 
-## 10. Agent API (admin plugin, `/api/v1/vpn/agent`)
+## 10. Agent API (admin plugin, `/vpn/api/v1/agent`)
 
 - `POST /register`: header là admin token hoặc enrollment key. Body: `name`, `hostname`, `os`, `agentVersion`, `publicKey`. Trả về `deviceId`, `deviceToken`, `ipv4Address`, `networkCidr`, `mtu`, `stunServers`, `pollIntervalSeconds`.
 - `PUT /heartbeat`: dùng device token. Body là danh sách endpoint. Trả về `version`.
 - `GET /peers?version=`: dùng device token. Trả về các peer gồm `publicKey`, `allowedIps`, `endpoints`, `name`, `online`, kèm `version`.
 - `PUT /key`: dùng device token. Body là `publicKey` mới.
+- `GET /me` (đã có từ bước 5): dùng device token. Trả về `id`, `networkId`, `name`, `ipv4Address`, `status`.
+- Header device token: `X-Vpn-Device-Token`. Mọi URI ở đây phải có trong `AdminVpnAgentUris.AUTO_PASS_URIS`.
 
 ## 11. Agent Go (`vpn-agent`)
 
@@ -151,7 +153,7 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
 
 ### 12.2 Tính năng
 
-5. Xác thực device token cho `/api/v1/vpn/agent/**`; viết `VpnDeviceTokenService`.
+5. Xác thực device token cho `/vpn/api/v1/agent/**`; viết `VpnDeviceTokenService`.
 6. `VpnIpAllocator` và `VpnDeviceRegistrationService`, API `register` (cả 2 cách: admin token và enrollment key), duyệt thiết bị trên màn hình.
 7. API `heartbeat`, `peers`, `key`. `VpnPeerService` tính peer theo luật, `version` cho long-poll.
 8. Agent Go phần 1: khung module, `login` (luồng EzyLogin CLI), sinh key, `register`, lưu cấu hình.
@@ -276,4 +278,27 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
   - Platform không có `save_setting_hot_key_guide` và `save_successfully` (ecommerce/ezyarticle tự định nghĩa), nên VPN cũng tự định nghĩa.
   - Đơn vị dùng key `seconds` và `day_s` có sẵn của platform; generator sinh `second_s`, platform không có key này.
 - Các bước sau đọc setting qua `VpnSettingService`: bước 6 dùng `isRequireDeviceApproval`, `getDeviceTokenExpirationDays`; bước 7 trả `pollIntervalSeconds`, `stunServers`, `tunMtu` cho agent; bước 12 dùng `getDeviceOfflineAfterSeconds`.
+
+### Bước 5 (2026-12-23): xong phần code, chưa build/test
+
+- Cách admin cho một API bỏ qua phiên đăng nhập: `AdminAuthenticationInterceptor` trả `true` ngay khi URI template nằm trong `AdminAutoPassUriTemplateManager`. Plugin thêm URI (kèm tiền tố module) trong một `@EzyConfigurationAfter` (mẫu: `AdminMeetingRecorderConfig` của `meeting`).
+  - Vì vậy agent API thật là `/vpn/api/v1/agent/...`; đã sửa các chỗ ghi `/api/v1/vpn/agent` trong plan.
+  - Controller agent không có `@Authenticated`/`@EzyFeature`.
+- `AdminVpnAgentUris`:
+  - `API_URI_PREFIX = /vpn/api/v1` và các URI con (`URI_AGENT_ME = /agent/me`).
+  - `AUTO_PASS_URIS` là danh sách `AdminVpnAgentConfig` đăng ký. Mỗi endpoint agent mới (bước 6, 7) phải thêm hằng URI vào đây; nếu không, interceptor đòi phiên admin và agent nhận 401.
+- Token:
+  - Dạng `vpnd_` + 64 hex (`SecureRandomHashGenerators.generate("vpnDeviceToken", deviceId)`).
+  - Lưu `AccessTokens.hashAccessToken(token)` (`sha256_` + hex) vào `vpn_device_tokens.token_hash`, tra bằng unique key `token_hash`. Token gốc chỉ trả về một lần khi cấp.
+  - Header `X-Vpn-Device-Token` (`VpnConstants.HEADER_NAME_DEVICE_TOKEN`). Không dùng `Authorization: Bearer`, để không lẫn với admin token mà interceptor tự đọc.
+- `VpnDeviceTokenService` (SDK, constructor thêm `ClockProxy`, admin subclass đã cập nhật):
+  - `issueDeviceToken(deviceId, expirationDays)` trả `VpnIssuedDeviceTokenModel` (id, token gốc, expiredAt).
+  - `getValidDeviceToken(token)` trả null khi sai tiền tố, không tìm thấy, không `ACTIVE` hoặc đã hết hạn.
+  - `touchDeviceToken(model)` chỉ ghi `last_used_at` khi đã quá 60 giây kể từ lần trước (`DEVICE_TOKEN_TOUCH_INTERVAL_MILLIS`), tránh ghi DB mỗi lần poll.
+  - `deactivateDeviceTokensByDeviceId(deviceId)` chuyển mọi token `ACTIVE` của thiết bị sang `INACTIVE` (dùng index `device_id, status, id`). Bước 6/12 gọi hàm này khi thu hồi thiết bị hoặc đổi token.
+- `AdminVpnAgentValidator`:
+  - `validateDeviceToken(token)`: không hợp lệ thì 401 `{deviceToken: invalid}`.
+  - `validateAgentDevice(deviceId)`: thiết bị không tồn tại hoặc `REVOKED` thì 401 `{device: revoked}`; `DISABLED` thì 403 `{device: disabled}`; `PENDING` và `ACTIVE` đi tiếp.
+- Endpoint đầu tiên `GET /vpn/api/v1/agent/me`: validator, rồi `AdminVpnAgentControllerService.getAgentDevice` (touch token), rồi decorator, rồi `toAgentDeviceResponse`. Trả `id`, `networkId`, `name`, `ipv4Address`, `status`. Agent dùng endpoint này cho lệnh `status` và để kiểm token còn sống.
+- Chưa có cách cấp token cho thiết bị (bước 6), nên muốn test `/agent/me` trước bước 6 thì phải insert tay một dòng `vpn_devices` và một dòng `vpn_device_tokens` với hash của một token tự tạo.
 

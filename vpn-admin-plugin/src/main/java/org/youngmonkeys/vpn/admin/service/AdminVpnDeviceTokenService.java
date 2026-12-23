@@ -17,6 +17,7 @@
 package org.youngmonkeys.vpn.admin.service;
 
 import com.tvd12.ezyhttp.server.core.annotation.Service;
+import org.youngmonkeys.ezyplatform.time.ClockProxy;
 import org.youngmonkeys.vpn.admin.converter.AdminVpnEntityToModelConverter;
 import org.youngmonkeys.vpn.admin.converter.AdminVpnModelToEntityConverter;
 import org.youngmonkeys.vpn.admin.repo.AdminVpnDeviceTokenRepository;
@@ -29,12 +30,14 @@ public class AdminVpnDeviceTokenService
     public AdminVpnDeviceTokenService(
         AdminVpnDeviceTokenRepository deviceTokenRepository,
         AdminVpnEntityToModelConverter entityToModelConverter,
-        AdminVpnModelToEntityConverter modelToEntityConverter
+        AdminVpnModelToEntityConverter modelToEntityConverter,
+        ClockProxy clock
     ) {
         super(
             deviceTokenRepository,
             entityToModelConverter,
-            modelToEntityConverter
+            modelToEntityConverter,
+            clock
         );
     }
 }

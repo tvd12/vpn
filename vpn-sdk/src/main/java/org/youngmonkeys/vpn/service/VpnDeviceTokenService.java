@@ -17,33 +17,106 @@
 package org.youngmonkeys.vpn.service;
 
 import org.youngmonkeys.ezyplatform.exception.ResourceNotFoundException;
+import org.youngmonkeys.ezyplatform.time.ClockProxy;
 import org.youngmonkeys.vpn.converter.VpnEntityToModelConverter;
 import org.youngmonkeys.vpn.converter.VpnModelToEntityConverter;
 import org.youngmonkeys.vpn.entity.VpnDeviceToken;
+import org.youngmonkeys.vpn.entity.VpnDeviceTokenStatus;
 import org.youngmonkeys.vpn.model.SaveVpnDeviceTokenModel;
 import org.youngmonkeys.vpn.model.VpnDeviceTokenModel;
+import org.youngmonkeys.vpn.model.VpnIssuedDeviceTokenModel;
 import org.youngmonkeys.vpn.repo.VpnDeviceTokenRepository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static com.tvd12.ezyfox.io.EzyStrings.isBlank;
+import static org.youngmonkeys.ezyplatform.util.AccessTokens.hashAccessToken;
+import static org.youngmonkeys.ezyplatform.util.SecureRandomHashGenerators.generate;
+import static org.youngmonkeys.vpn.constant.VpnConstants.DEVICE_TOKEN_PREFIX;
+import static org.youngmonkeys.vpn.constant.VpnConstants.DEVICE_TOKEN_TOUCH_INTERVAL_MILLIS;
+
 public class VpnDeviceTokenService {
 
     private final VpnDeviceTokenRepository deviceTokenRepository;
     private final VpnEntityToModelConverter entityToModelConverter;
     private final VpnModelToEntityConverter modelToEntityConverter;
+    private final ClockProxy clock;
 
     public VpnDeviceTokenService(
         VpnDeviceTokenRepository deviceTokenRepository,
         VpnEntityToModelConverter entityToModelConverter,
-        VpnModelToEntityConverter modelToEntityConverter
+        VpnModelToEntityConverter modelToEntityConverter,
+        ClockProxy clock
     ) {
         this.deviceTokenRepository = deviceTokenRepository;
         this.entityToModelConverter = entityToModelConverter;
         this.modelToEntityConverter = modelToEntityConverter;
+        this.clock = clock;
+    }
+
+    public VpnIssuedDeviceTokenModel issueDeviceToken(
+        long deviceId,
+        int expirationDays
+    ) {
+        String token = DEVICE_TOKEN_PREFIX + generate(
+            "vpnDeviceToken",
+            String.valueOf(deviceId)
+        );
+        long expiredAt = clock.toTimestamp(
+            clock.nowDateTime().plusDays(expirationDays)
+        );
+        long deviceTokenId = addDeviceToken(
+            SaveVpnDeviceTokenModel.builder()
+                .deviceId(deviceId)
+                .tokenHash(hashAccessToken(token))
+                .expiredAt(expiredAt)
+                .status(VpnDeviceTokenStatus.ACTIVE.toString())
+                .build()
+        );
+        return VpnIssuedDeviceTokenModel.builder()
+            .deviceTokenId(deviceTokenId)
+            .token(token)
+            .expiredAt(expiredAt)
+            .build();
+    }
+
+    public VpnDeviceTokenModel getValidDeviceToken(String token) {
+        if (isBlank(token) || !token.startsWith(DEVICE_TOKEN_PREFIX)) {
+            return null;
+        }
+        VpnDeviceToken entity = deviceTokenRepository.findByTokenHash(
+            hashAccessToken(token)
+        );
+        if (entity == null
+            || !VpnDeviceTokenStatus.ACTIVE.toString().equals(entity.getStatus())
+            || !entity.getExpiredAt().isAfter(clock.nowDateTime())
+        ) {
+            return null;
+        }
+        return entityToModelConverter.toModel(entity);
+    }
+
+    public void touchDeviceToken(VpnDeviceTokenModel model) {
+        LocalDateTime now = clock.nowDateTime();
+        long elapsed = clock.toTimestamp(now) - model.getLastUsedAt();
+        if (elapsed >= DEVICE_TOKEN_TOUCH_INTERVAL_MILLIS) {
+            deviceTokenRepository.updateLastUsedAtById(model.getId(), now);
+        }
+    }
+
+    public void deactivateDeviceTokensByDeviceId(long deviceId) {
+        LocalDateTime now = clock.nowDateTime();
+        deviceTokenRepository.updateStatusByDeviceIdAndStatus(
+            deviceId,
+            VpnDeviceTokenStatus.ACTIVE.toString(),
+            VpnDeviceTokenStatus.INACTIVE.toString(),
+            now
+        );
     }
 
     public long addDeviceToken(

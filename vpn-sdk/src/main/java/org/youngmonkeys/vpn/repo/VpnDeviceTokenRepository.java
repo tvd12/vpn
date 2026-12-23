@@ -17,7 +17,39 @@
 package org.youngmonkeys.vpn.repo;
 
 import com.tvd12.ezydata.database.EzyDatabaseRepository;
+import com.tvd12.ezyfox.database.annotation.EzyQuery;
 import org.youngmonkeys.vpn.entity.VpnDeviceToken;
 
+import java.time.LocalDateTime;
+
 public interface VpnDeviceTokenRepository
-    extends EzyDatabaseRepository<Long, VpnDeviceToken> {}
+    extends EzyDatabaseRepository<Long, VpnDeviceToken> {
+
+    @EzyQuery(
+        "SELECT e FROM VpnDeviceToken e " +
+            "WHERE e.tokenHash = ?0"
+    )
+    VpnDeviceToken findByTokenHash(String tokenHash);
+
+    @EzyQuery(
+        "UPDATE VpnDeviceToken e " +
+            "SET e.lastUsedAt = ?1 " +
+            "WHERE e.id = ?0"
+    )
+    void updateLastUsedAtById(
+        long id,
+        LocalDateTime lastUsedAt
+    );
+
+    @EzyQuery(
+        "UPDATE VpnDeviceToken e " +
+            "SET e.status = ?2, e.updatedAt = ?3 " +
+            "WHERE e.deviceId = ?0 AND e.status = ?1"
+    )
+    void updateStatusByDeviceIdAndStatus(
+        long deviceId,
+        String status,
+        String newStatus,
+        LocalDateTime updatedAt
+    );
+}

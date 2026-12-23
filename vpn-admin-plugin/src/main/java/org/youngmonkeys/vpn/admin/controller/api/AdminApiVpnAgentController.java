@@ -1,0 +1,51 @@
+/*
+ * Copyright 2026 youngmonkeys.org
+ * 
+ * Licensed under the ezyplatform, Version 1.0.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *     https://youngmonkeys.org/licenses/ezyplatform-1.0.0.txt
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+*/
+
+package org.youngmonkeys.vpn.admin.controller.api;
+
+import com.tvd12.ezyhttp.server.core.annotation.Api;
+import com.tvd12.ezyhttp.server.core.annotation.Controller;
+import com.tvd12.ezyhttp.server.core.annotation.DoGet;
+import com.tvd12.ezyhttp.server.core.annotation.RequestHeader;
+import lombok.AllArgsConstructor;
+import org.youngmonkeys.vpn.admin.controller.service.AdminVpnAgentControllerService;
+import org.youngmonkeys.vpn.admin.response.AdminVpnAgentDeviceResponse;
+import org.youngmonkeys.vpn.admin.validator.AdminVpnAgentValidator;
+import org.youngmonkeys.vpn.model.VpnDeviceModel;
+import org.youngmonkeys.vpn.model.VpnDeviceTokenModel;
+
+import static org.youngmonkeys.vpn.admin.constant.AdminVpnAgentUris.URI_AGENT_ME;
+import static org.youngmonkeys.vpn.constant.VpnConstants.HEADER_NAME_DEVICE_TOKEN;
+
+@Api
+@Controller("/api/v1")
+@AllArgsConstructor
+public class AdminApiVpnAgentController {
+
+    private final AdminVpnAgentValidator agentValidator;
+    private final AdminVpnAgentControllerService agentControllerService;
+
+    @DoGet(URI_AGENT_ME)
+    public AdminVpnAgentDeviceResponse agentMeGet(
+        @RequestHeader(HEADER_NAME_DEVICE_TOKEN) String deviceToken
+    ) {
+        VpnDeviceTokenModel token = agentValidator.validateDeviceToken(deviceToken);
+        VpnDeviceModel device = agentValidator.validateAgentDevice(
+            token.getDeviceId()
+        );
+        return agentControllerService.getAgentDevice(token, device);
+    }
+}
