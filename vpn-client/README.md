@@ -1,6 +1,6 @@
 # vpn-client
 
-The client of the `vpn` plugin: a Go program (one static binary, WireGuard from `golang.zx2c4.com/wireguard`) that joins a machine to the private WireGuard network managed by an EzyPlatform site. Service install comes in the next steps of `docs/plans/plan-vpn.md`. Two machines that are both behind a symmetric NAT (some 4G and corporate networks) can not reach each other until the relay of phase 2.
+The client of the `vpn` plugin: a Go program (one static binary, WireGuard from `golang.zx2c4.com/wireguard`) that joins a machine to the private WireGuard network managed by an EzyPlatform site. Two machines that are both behind a symmetric NAT (some 4G and corporate networks) can not reach each other until the relay of phase 2.
 
 ## Commands
 
@@ -9,6 +9,8 @@ The client of the `vpn` plugin: a Go program (one static binary, WireGuard from 
 - `vpn-client status [--offline]`: the saved state, and the state on the site (`GET /vpn/api/v1/agent/me`).
 - `sudo vpn-client up [--verbose]`: creates the network interface (`ezyvpn0` on Linux, the next `utun` on macOS, `EzyPlatform VPN` with Wintun on Windows), gives it the device address and the network route, starts WireGuard (wireguard-go) on a UDP port picked once in 40000-59999 and kept in `config.json`, then every poll interval asks a STUN server for the public address of the WireGuard UDP port (on the same socket, so the NAT mapping is the one peers will use), sends a heartbeat with the LAN and public addresses of the machine and, when the peer version changes, fetches the peers and applies only what changed (existing sessions are kept). A peer is tried on its address in the same LAN first, then its public address, then its other LAN addresses; when there is no handshake for 20 seconds the next address is tried. Incoming traffic from a peer only reaches the ports its access rules open (`inboundPorts`), except replies to connections this machine opened. It runs until Ctrl+C / `SIGTERM`; a revoked or disabled device stops it with exit code 3.
 - `sudo vpn-client down`: stops the running `up` (pid file `vpn-client.pid`).
+- `sudo vpn-client install-service [--no-start]`: copies the program to `/usr/local/bin/vpn-client` (Linux, macOS) or `%ProgramFiles%\EzyPlatform VPN\vpn-client.exe` with `wintun.dll` (Windows, run as administrator), then installs and starts `vpn-client up --service` as a system service: the systemd unit `ezyplatform-vpn` (logs: `journalctl -u ezyplatform-vpn -f`), the launchd daemon `org.youngmonkeys.ezyplatform-vpn` (logs: `/var/log/ezyplatform-vpn.log`) or the Windows service `EzyPlatformVPN` (logs: `vpn-client.log` in the config folder). The service starts with the system and restarts after a failure; a revoked or disabled device stops it without restart. Running it again with a newer program upgrades the installed one.
+- `sudo vpn-client uninstall-service`: stops and removes the service, keeps the program and the config folder.
 - `vpn-client logout`: removes the admin token from this machine.
 
 Exit codes: `0` ok, `1` error, `2` invalid arguments, `3` not logged in, the token or enrollment key is rejected, or the device is revoked or disabled.

@@ -30,6 +30,11 @@ func runStatus(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	} else {
 		fmt.Fprintln(stdout, "tunnel:        down")
 	}
+	if serviceInstalled() {
+		fmt.Fprintf(stdout, "service:       installed (%s)\n", serviceLogHint())
+	} else {
+		fmt.Fprintln(stdout, "service:       not installed")
+	}
 	if !cfg.IsRegistered() {
 		fmt.Fprintln(stdout, "device:        not registered, run \"vpn-client register\"")
 		return exitOK

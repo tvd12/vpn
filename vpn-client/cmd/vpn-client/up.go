@@ -27,9 +27,29 @@ func runUp(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("up", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	verbose := flags.Bool("verbose", false, "print the WireGuard debug log")
+	service := flags.Bool("service", false, "run as the system service: a revoked or disabled device exits with 0 so the service is not restarted")
 	if err := flags.Parse(args); err != nil {
 		return exitUsage
 	}
+	if *service {
+		if handled, code := runAsSystemService(ctx, func(ctx context.Context, output io.Writer) int {
+			return serviceExitCode(startUp(ctx, *verbose, output, output))
+		}); handled {
+			return code
+		}
+		return serviceExitCode(startUp(ctx, *verbose, stdout, stderr))
+	}
+	return startUp(ctx, *verbose, stdout, stderr)
+}
+
+func serviceExitCode(code int) int {
+	if code == exitAuth {
+		return exitOK
+	}
+	return code
+}
+
+func startUp(ctx context.Context, verbose bool, stdout, stderr io.Writer) int {
 	if err := checkPrivileges(); err != nil {
 		fmt.Fprintln(stderr, err)
 		return exitError
@@ -68,7 +88,7 @@ func runUp(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		Address:     cfg.Device.Ipv4Address,
 		NetworkCidr: cfg.Device.NetworkCidr,
 		Mtu:         cfg.Device.Mtu,
-		Verbose:     *verbose,
+		Verbose:     verbose,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, err)
