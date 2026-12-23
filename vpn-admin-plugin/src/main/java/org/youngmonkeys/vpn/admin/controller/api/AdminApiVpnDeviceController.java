@@ -22,16 +22,18 @@ import com.tvd12.ezyhttp.server.core.annotation.Api;
 import com.tvd12.ezyhttp.server.core.annotation.Authenticated;
 import com.tvd12.ezyhttp.server.core.annotation.Controller;
 import com.tvd12.ezyhttp.server.core.annotation.DoGet;
+import com.tvd12.ezyhttp.server.core.annotation.PathVariable;
 import com.tvd12.ezyhttp.server.core.annotation.RequestParam;
 import lombok.AllArgsConstructor;
 import org.youngmonkeys.ezyplatform.admin.validator.AdminCommonValidator;
-import org.youngmonkeys.vpn.admin.converter.AdminVpnModelToResponseConverter;
+import org.youngmonkeys.ezyplatform.model.PaginationModel;
+import org.youngmonkeys.vpn.admin.controller.service.AdminVpnDeviceControllerService;
 import org.youngmonkeys.vpn.admin.response.AdminVpnDeviceResponse;
-import org.youngmonkeys.vpn.admin.service.AdminVpnDeviceService;
+import org.youngmonkeys.vpn.pagination.DefaultVpnDeviceFilter;
 
 import java.util.List;
 
-import static com.tvd12.ezyfox.io.EzyLists.newArrayList;
+import static org.youngmonkeys.ezyplatform.util.StringConverters.trimOrNull;
 
 @Api
 @Authenticated
@@ -40,9 +42,39 @@ import static com.tvd12.ezyfox.io.EzyLists.newArrayList;
 @AllArgsConstructor
 public class AdminApiVpnDeviceController {
 
-    private final AdminVpnDeviceService deviceService;
     private final AdminCommonValidator commonValidator;
-    private final AdminVpnModelToResponseConverter modelToResponseConverter;
+    private final AdminVpnDeviceControllerService deviceControllerService;
+
+    @DoGet("/devices")
+    public PaginationModel<AdminVpnDeviceResponse> devicesGet(
+        @RequestParam(value = "keyword") String keyword,
+        @RequestParam(value = "status") String status,
+        @RequestParam(value = "sortOrder") String sortOrder,
+        @RequestParam(value = "nextPageToken") String nextPageToken,
+        @RequestParam(value = "prevPageToken") String prevPageToken,
+        @RequestParam(value = "lastPage") boolean lastPage,
+        @RequestParam(value = "limit", defaultValue = "30") int limit
+    ) {
+        commonValidator.validatePageSize(limit);
+        return deviceControllerService.getDevicePagination(
+            DefaultVpnDeviceFilter.builder()
+                .keywordPrefix(trimOrNull(keyword))
+                .status(trimOrNull(status))
+                .build(),
+            sortOrder,
+            nextPageToken,
+            prevPageToken,
+            lastPage,
+            limit
+        );
+    }
+
+    @DoGet("/devices/{id}")
+    public AdminVpnDeviceResponse devicesIdGet(
+        @PathVariable long id
+    ) {
+        return deviceControllerService.getDeviceById(id);
+    }
 
     @Description("Search devices")
     @DoGet(
@@ -54,9 +86,9 @@ public class AdminApiVpnDeviceController {
         @RequestParam(value = "limit", defaultValue = "12") int limit
     ) {
         commonValidator.validatePageSize(limit);
-        return newArrayList(
-            deviceService.getDevicesByKeywordPrefix(keyword, limit),
-            modelToResponseConverter::toDeviceResponse
+        return deviceControllerService.getDevicesByKeywordPrefix(
+            keyword,
+            limit
         );
     }
 }

@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS `vpn_devices` (
     UNIQUE KEY `key_public_key` (`public_key`),
     UNIQUE KEY `key_network_id_ipv4_address` (`network_id`, `ipv4_address`),
     INDEX `index_network_id_status_id` (`network_id`, `status`, `id`),
-    INDEX `index_owner_type_owner_id_status_id` (`owner_type`, `owner_id`, `status`, `id`)
+    INDEX `index_owner_type_owner_id_status_id` (`owner_type`, `owner_id`, `status`, `id`),
+    INDEX `index_updated_at_id` (`updated_at`, `id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 CREATE TABLE IF NOT EXISTS `vpn_device_endpoints` (

@@ -1,0 +1,99 @@
+<!--
+ ~ Copyright 2026 youngmonkeys.org
+ ~
+ ~ Licensed under the ezyplatform, Version 1.0.0 (the "License");
+ ~ you may not use this file except in compliance with the License.
+ ~ You may obtain a copy of the License at
+ ~
+ ~     https://youngmonkeys.org/licenses/ezyplatform-1.0.0.txt
+ ~
+ ~ Unless required by applicable law or agreed to in writing, software
+ ~ distributed under the License is distributed on an "AS IS" BASIS,
+ ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ ~ See the License for the specific language governing permissions and
+ ~ limitations under the License.
+-->
+
+<!DOCTYPE html>
+<html
+        xmlns="http://www.w3.org/1999/xhtml"
+        xmlns:th="http://www.thymeleaf.org"
+        xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+        layout:decorate="~{ezyadmin}">
+<head>
+    <script>
+        var vpn = {};
+    </script>
+</head>
+<body>
+<div layout:fragment="content" class="row">
+    <div class="col-md-3 col-4"><label>[[#{id}]]:</label></div>
+    <div class="col-md-9 col-8">[[${enrollmentKey.id}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{name}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${enrollmentKey.name}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{usage_type}]]:</label></div>
+    <div class="col-md-9 col-8">[[${enrollmentKey.usageType != null && enrollmentKey.usageType != '' ? #messages.msg('' + #strings.toLowerCase(enrollmentKey.usageType)) : ''}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{tags}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${enrollmentKey.tags}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{expires_at}]]:</label></div>
+    <div class="col-md-9 col-8" data-vpn-timestamp="datetime" th:attr="data-value=${enrollmentKey.expiredAt}"></div>
+    <div class="col-md-3 col-4"><label>[[#{status}]]:</label></div>
+    <div class="col-md-9 col-8 status-text" th:attr="status=${enrollmentKey.status}">[[#{${#strings.toLowerCase(enrollmentKey.status)}}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{created_at}]]:</label></div>
+    <div class="col-md-9 col-8 date-time-string">[[${enrollmentKey.createdAt}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{updated_at}]]:</label></div>
+    <div class="col-md-9 col-8 date-time-string">[[${enrollmentKey.updatedAt}]]</div>
+    <div class="col-12"><hr></div>
+    <div class="col-12">
+        <span class="d-none" id="vpnEnrollmentKeyDeleteConfirmation">[[#{delete_confirmation}]]</span>
+        <button type="button" class="btn btn-outline-danger" onclick="vpn.onDeleteVpnEnrollmentKeyClick();">
+            [[#{delete}]] <i class="fas fa-trash"></i>
+        </button>
+    </div>
+</div>
+<th:block layout:fragment="modals">
+    <th:block th:replace="~{fragments/prompt :: content(id='delete-enrollment-key-modal', title=confirm, confirmButton=delete, closeButton=close)}" />
+</th:block>
+<script layout:fragment="scripts" th:inline="javascript">
+/*<![CDATA[*/
+vpn.selectedVpnEnrollmentKeyId = /*[[${enrollmentKey.id}]]*/ 0;
+/*]]>*/
+ezyadmin.onEditButtonClick = function () {
+    window.location = '/vpn/enrollment-keys/' + vpn.selectedVpnEnrollmentKeyId + '/edit'
+        + vpn.getVpnLangQuery();
+}
+
+vpn.onDeleteVpnEnrollmentKeyClick = function () {
+    $('#delete-enrollment-key-modal-body-content').text($('#vpnEnrollmentKeyDeleteConfirmation').text());
+    $('#delete-enrollment-key-modal').modal('show');
+}
+
+vpn.deleteVpnEnrollmentKey = function () {
+    $.ajax({
+        type: 'DELETE',
+        url: '/vpn/api/v1/enrollment-keys/' + vpn.selectedVpnEnrollmentKeyId,
+        success: function () {
+            window.location = '/vpn/enrollment-keys' + vpn.getVpnLangQuery();
+        },
+        error: function (e) {
+            $('#delete-enrollment-key-modal').modal('hide');
+            ezyadmin.processUpdateApiErrors({}, e);
+        }
+    });
+}
+
+ezyadmin.onPromptConfirmed = function (modalId) {
+    if (modalId === 'delete-enrollment-key-modal') {
+        vpn.deleteVpnEnrollmentKey();
+    }
+}
+
+$(document).ready(function () {
+    vpn.formatVpnTimestamps();
+});
+</script>
+<th:block layout:fragment="post-scripts">
+    <th:block th:replace="~{vpn/network/scripts :: common}"/>
+</th:block>
+</body>
+</html>

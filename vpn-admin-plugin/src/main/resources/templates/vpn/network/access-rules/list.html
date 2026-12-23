@@ -1,0 +1,241 @@
+<!--
+ ~ Copyright 2026 youngmonkeys.org
+ ~
+ ~ Licensed under the ezyplatform, Version 1.0.0 (the "License");
+ ~ you may not use this file except in compliance with the License.
+ ~ You may obtain a copy of the License at
+ ~
+ ~     https://youngmonkeys.org/licenses/ezyplatform-1.0.0.txt
+ ~
+ ~ Unless required by applicable law or agreed to in writing, software
+ ~ distributed under the License is distributed on an "AS IS" BASIS,
+ ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ ~ See the License for the specific language governing permissions and
+ ~ limitations under the License.
+-->
+
+<!DOCTYPE html>
+<html
+        xmlns="http://www.w3.org/1999/xhtml"
+        xmlns:th="http://www.thymeleaf.org"
+        xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+        layout:decorate="~{ezyadmin}">
+<head>
+    <script>
+        var vpn = {};
+    </script>
+</head>
+<body>
+<div layout:fragment="content" class="row">
+    <div class="col-lg-6 col-md-4"></div>
+    <div class="col-lg-3 col-md-4 page-search">
+        <label class="white-space-nowrap d-md-block d-none">
+            [[#{status}]]:
+        </label>
+        <select class="form-control form-select" id="vpnAccessRuleSearchStatus" onchange="vpn.searchVpnAccessRule('status', this.value);">
+            <option value="">[[#{all}]]</option>
+            <option th:each="itemStatus : ${accessRuleStatuses}" th:value="${itemStatus}">
+                [[#{${itemStatus.toString().toLowerCase()}}]]
+            </option>
+        </select>
+    </div>
+    <div class="col-lg-3 col-md-4 page-search">
+        <label class="white-space-nowrap d-md-block d-none">
+            [[#{limit}]]:
+        </label>
+        <select class="form-control form-select" id="vpnAccessRuleSearchLimit" onchange="vpn.searchVpnAccessRule('limit', this.value);">
+            <option value="30">30 [[#{item_s}]]</option>
+            <option value="50">50 [[#{item_s}]]</option>
+            <option value="100">100 [[#{item_s}]]</option>
+            <option value="200">200 [[#{item_s}]]</option>
+            <option value="500">500 [[#{item_s}]]</option>
+        </select>
+    </div>
+    <div class="col-lg-12">
+        <div class="card">
+            <div class="card-body table-responsive p-0">
+                <table class="table table-bordered table-hover text-nowrap align-middle-cells">
+                    <thead>
+                    <tr>
+                        <th class="text-center pl-2p5">[[#{id}]]</th>
+                        <th>[[#{name}]]</th>
+                        <th>[[#{source_type}]]</th>
+                        <th>[[#{source_value}]]</th>
+                        <th>[[#{destination_type}]]</th>
+                        <th>[[#{destination_value}]]</th>
+                        <th>[[#{ports}]]</th>
+                        <th>[[#{priority}]]</th>
+                        <th class="text-center">[[#{status}]]</th>
+                        <th class="text-center">[[#{actions}]]</th>
+                    </tr>
+                    </thead>
+                    <tbody id="vpnAccessRuleListBody">
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer clearfix">
+                <span>
+                    <span id="vpnAccessRuleCountText">0</span>
+                    [[${#strings.toLowerCase(#messages.msg('of'))}]]
+                    <span id="vpnAccessRuleTotalText">0</span>
+                    [[${#strings.toLowerCase(#messages.msg('items'))}]]
+                </span>
+                <ul class="pagination pagination-sm m-0 float-right">
+                    <li class="page-item">
+                        <a class="page-link cursor-pointer" id="vpnAccessRuleFirstPageButton">
+                            <i class="fas fa-arrow-circle-left pl-1 pr-1"></i>
+                        </a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link cursor-pointer" id="vpnAccessRulePrevPageButton">[[#{prev}]]</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link cursor-pointer" id="vpnAccessRuleNextPageButton">[[#{next}]]</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link cursor-pointer" id="vpnAccessRuleLastPageButton">
+                            <i class="fas fa-arrow-circle-right pl-1 pr-1"></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+<script layout:fragment="scripts">
+vpn.vpnAccessRuleSearch = {
+    limit: 30
+};
+
+ezyadmin.onNewButtonClick = function () {
+    window.location = '/vpn/access-rules/add' + vpn.getVpnLangQuery();
+}
+
+vpn.changeVpnAccessRuleBrowserUrl = function () {
+    var params = [];
+    Object.keys(vpn.vpnAccessRuleSearch).forEach(function (key) {
+        var value = vpn.vpnAccessRuleSearch[key];
+        if (key !== 'limit' && value) {
+            params.push(key + '=' + encodeURIComponent(value));
+        }
+    });
+    if (ezyadmin.lang) {
+        params.push('lang=' + ezyadmin.lang);
+    }
+    window.history.pushState(
+        {},
+        '',
+        location.pathname + (params.length ? '?' + params.join('&') : '')
+    );
+}
+
+vpn.searchVpnAccessRule = function (key, value) {
+    vpn.vpnAccessRuleSearch[key] = value;
+    vpn.fetchVpnAccessRuleList();
+    vpn.changeVpnAccessRuleBrowserUrl();
+}
+
+vpn.onKeydownToSearchVpnAccessRule = function (e, key) {
+    if (event.key === 'Enter' || !$(e).val()) {
+        vpn.searchVpnAccessRule(key || 'keyword', $(e).val().trim());
+    }
+}
+
+$('#vpnAccessRuleFirstPageButton').click(() => {
+    vpn.fetchVpnAccessRuleList('first');
+});
+$('#vpnAccessRuleLastPageButton').click(() => {
+    vpn.fetchVpnAccessRuleList('last');
+});
+$('#vpnAccessRuleNextPageButton').click(() => {
+    vpn.fetchVpnAccessRuleList('next');
+});
+$('#vpnAccessRulePrevPageButton').click(() => {
+    vpn.fetchVpnAccessRuleList('prev');
+});
+
+vpn.fetchVpnAccessRuleList = function (action) {
+    var queryString = '';
+    Object.keys(vpn.vpnAccessRuleSearch).forEach(function (key) {
+        var value = vpn.vpnAccessRuleSearch[key];
+        if (key !== 'limit' && value) {
+            queryString += '&' + key + '=' + encodeURIComponent(value);
+        }
+    });
+    if (action === 'next') {
+        if (vpn.lastVpnAccessRuleToken && vpn.lastVpnAccessRuleToken.next) {
+            queryString += '&nextPageToken=' + vpn.lastVpnAccessRuleToken.next;
+        } else {
+            return;
+        }
+    } else if (action === 'prev') {
+        if (vpn.lastVpnAccessRuleToken && vpn.lastVpnAccessRuleToken.prev) {
+            queryString += '&prevPageToken=' + vpn.lastVpnAccessRuleToken.prev;
+        } else {
+            return;
+        }
+    } else if (action === 'last') {
+        queryString += '&lastPage=true';
+    }
+    $.ajax({
+        url: '/vpn/api/v1/access-rules?limit=' + vpn.vpnAccessRuleSearch.limit + queryString,
+        type: 'GET',
+        dataType: 'json'
+    })
+        .done(function (data) {
+            $('#vpnAccessRuleCountText').text(data.count);
+            $('#vpnAccessRuleTotalText').text(ezyadmin.formatNumberWithCommas(data.total));
+            vpn.lastVpnAccessRuleToken = data.pageToken;
+            $('#vpnAccessRuleListBody').html(
+                data.items.map(vpn.buildVpnAccessRuleListItemHtml).join('')
+            );
+            $('#vpnAccessRuleNextPageButton').toggleClass('text-secondary', !data.continuation.hasNext);
+            $('#vpnAccessRulePrevPageButton').toggleClass('text-secondary', !data.continuation.hasPrevious);
+        })
+        .fail(function (e) {
+            ezyadmin.processGetApiErrors(e);
+        });
+}
+
+vpn.buildVpnAccessRuleListItemHtml = function (item) {
+    var langQuery = vpn.getVpnLangQuery();
+    var detailsUrl = `/vpn/access-rules/${item.id}${langQuery}`;
+    return `
+        <tr>
+            <td class="text-center pl-2p5"><a href="${detailsUrl}">${item.id}</a></td>
+            <td><a href="${detailsUrl}">${ezyadmin.escapeHtml(String(item.name || ''))}</a></td>
+            <td>${item.sourceType ? ezyadmin.getI18nMessage('' + item.sourceType.toLowerCase()) : ''}</td>
+            <td>${ezyadmin.escapeHtml(String(item.sourceValue || ''))}</td>
+            <td>${item.destinationType ? ezyadmin.getI18nMessage('' + item.destinationType.toLowerCase()) : ''}</td>
+            <td>${ezyadmin.escapeHtml(String(item.destinationValue || ''))}</td>
+            <td>${ezyadmin.escapeHtml(String(item.ports || ''))}</td>
+            <td>${item.priority}</td>
+            <td class="text-center ${ezyadmin.getTextColorByStatus(item.status)}">${ezyadmin.getI18nMessage(item.status.toLowerCase())}</td>
+            <td class="text-center">
+                <a class="btn btn-link pr-1" href="${detailsUrl}">
+                    <i class="fas fa-eye text-info"></i>
+                </a>
+                <a class="btn btn-link pl-1" href="/vpn/access-rules/${item.id}/edit${langQuery}">
+                    <i class="fas fa-edit text-primary"></i>
+                </a>
+            </td>
+        </tr>
+        `;
+}
+
+$(document).ready(function () {
+    var params = new URLSearchParams(location.search);
+    params.forEach(function (value, key) {
+        if (key !== 'lang') {
+            vpn.vpnAccessRuleSearch[key] = value;
+        }
+    });
+    $('#vpnAccessRuleSearchStatus').val(vpn.vpnAccessRuleSearch.status || '');
+    vpn.fetchVpnAccessRuleList();
+});
+</script>
+<th:block layout:fragment="post-scripts">
+    <th:block th:replace="~{vpn/network/scripts :: common}"/>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!--
+ ~ Copyright 2026 youngmonkeys.org
+ ~
+ ~ Licensed under the ezyplatform, Version 1.0.0 (the "License");
+ ~ you may not use this file except in compliance with the License.
+ ~ You may obtain a copy of the License at
+ ~
+ ~     https://youngmonkeys.org/licenses/ezyplatform-1.0.0.txt
+ ~
+ ~ Unless required by applicable law or agreed to in writing, software
+ ~ distributed under the License is distributed on an "AS IS" BASIS,
+ ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ ~ See the License for the specific language governing permissions and
+ ~ limitations under the License.
+-->
+
+<!DOCTYPE html>
+<html
+        xmlns="http://www.w3.org/1999/xhtml"
+        xmlns:th="http://www.thymeleaf.org"
+        xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+        layout:decorate="~{ezyadmin}">
+<head>
+    <script>
+        var vpn = {};
+    </script>
+</head>
+<body>
+<div layout:fragment="content" class="row">
+    <div class="col-md-3 col-4"><label>[[#{id}]]:</label></div>
+    <div class="col-md-9 col-8">[[${device.id}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{name}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${device.name}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{ipv4_address}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${device.ipv4Address}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{hostname}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${device.hostname}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{os}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${device.os}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{agent_version}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${device.agentVersion}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{public_key}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${device.publicKey}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{tags}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${device.tags}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{last_seen_at}]]:</label></div>
+    <div class="col-md-9 col-8" data-vpn-timestamp="datetime" th:attr="data-value=${device.lastSeenAt}"></div>
+    <div class="col-md-3 col-4"><label>[[#{status}]]:</label></div>
+    <div class="col-md-9 col-8 status-text" th:attr="status=${device.status}">[[#{${#strings.toLowerCase(device.status)}}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{created_at}]]:</label></div>
+    <div class="col-md-9 col-8 date-time-string">[[${device.createdAt}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{updated_at}]]:</label></div>
+    <div class="col-md-9 col-8 date-time-string">[[${device.updatedAt}]]</div>
+</div>
+<script layout:fragment="scripts" th:inline="javascript">
+/*<![CDATA[*/
+vpn.selectedVpnDeviceId = /*[[${device.id}]]*/ 0;
+/*]]>*/
+$(document).ready(function () {
+    vpn.formatVpnTimestamps();
+});
+</script>
+<th:block layout:fragment="post-scripts">
+    <th:block th:replace="~{vpn/network/scripts :: common}"/>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!--
+ ~ Copyright 2026 youngmonkeys.org
+ ~
+ ~ Licensed under the ezyplatform, Version 1.0.0 (the "License");
+ ~ you may not use this file except in compliance with the License.
+ ~ You may obtain a copy of the License at
+ ~
+ ~     https://youngmonkeys.org/licenses/ezyplatform-1.0.0.txt
+ ~
+ ~ Unless required by applicable law or agreed to in writing, software
+ ~ distributed under the License is distributed on an "AS IS" BASIS,
+ ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ ~ See the License for the specific language governing permissions and
+ ~ limitations under the License.
+-->
+
+<!DOCTYPE html>
+<html
+        xmlns="http://www.w3.org/1999/xhtml"
+        xmlns:th="http://www.thymeleaf.org"
+        xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+        layout:decorate="~{ezyadmin}">
+<head>
+    <script>
+        var vpn = {};
+    </script>
+</head>
+<body>
+<div layout:fragment="content" class="row">
+    <div class="col-md-3 col-4"><label>[[#{id}]]:</label></div>
+    <div class="col-md-9 col-8">[[${accessRule.id}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{name}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${accessRule.name}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{source_type}]]:</label></div>
+    <div class="col-md-9 col-8">[[${accessRule.sourceType != null && accessRule.sourceType != '' ? #messages.msg('' + #strings.toLowerCase(accessRule.sourceType)) : ''}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{source_value}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${accessRule.sourceValue}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{destination_type}]]:</label></div>
+    <div class="col-md-9 col-8">[[${accessRule.destinationType != null && accessRule.destinationType != '' ? #messages.msg('' + #strings.toLowerCase(accessRule.destinationType)) : ''}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{destination_value}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${accessRule.destinationValue}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{ports}]]:</label></div>
+    <div class="col-md-9 col-8 vpn-bidi-value text-break">[[${accessRule.ports}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{priority}]]:</label></div>
+    <div class="col-md-9 col-8">[[${accessRule.priority}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{status}]]:</label></div>
+    <div class="col-md-9 col-8 status-text" th:attr="status=${accessRule.status}">[[#{${#strings.toLowerCase(accessRule.status)}}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{created_at}]]:</label></div>
+    <div class="col-md-9 col-8 date-time-string">[[${accessRule.createdAt}]]</div>
+    <div class="col-md-3 col-4"><label>[[#{updated_at}]]:</label></div>
+    <div class="col-md-9 col-8 date-time-string">[[${accessRule.updatedAt}]]</div>
+    <div class="col-12"><hr></div>
+    <div class="col-12">
+        <span class="d-none" id="vpnAccessRuleDeleteConfirmation">[[#{delete_confirmation}]]</span>
+        <button type="button" class="btn btn-outline-danger" onclick="vpn.onDeleteVpnAccessRuleClick();">
+            [[#{delete}]] <i class="fas fa-trash"></i>
+        </button>
+    </div>
+</div>
+<th:block layout:fragment="modals">
+    <th:block th:replace="~{fragments/prompt :: content(id='delete-access-rule-modal', title=confirm, confirmButton=delete, closeButton=close)}" />
+</th:block>
+<script layout:fragment="scripts" th:inline="javascript">
+/*<![CDATA[*/
+vpn.selectedVpnAccessRuleId = /*[[${accessRule.id}]]*/ 0;
+/*]]>*/
+ezyadmin.onEditButtonClick = function () {
+    window.location = '/vpn/access-rules/' + vpn.selectedVpnAccessRuleId + '/edit'
+        + vpn.getVpnLangQuery();
+}
+
+vpn.onDeleteVpnAccessRuleClick = function () {
+    $('#delete-access-rule-modal-body-content').text($('#vpnAccessRuleDeleteConfirmation').text());
+    $('#delete-access-rule-modal').modal('show');
+}
+
+vpn.deleteVpnAccessRule = function () {
+    $.ajax({
+        type: 'DELETE',
+        url: '/vpn/api/v1/access-rules/' + vpn.selectedVpnAccessRuleId,
+        success: function () {
+            window.location = '/vpn/access-rules' + vpn.getVpnLangQuery();
+        },
+        error: function (e) {
+            $('#delete-access-rule-modal').modal('hide');
+            ezyadmin.processUpdateApiErrors({}, e);
+        }
+    });
+}
+
+ezyadmin.onPromptConfirmed = function (modalId) {
+    if (modalId === 'delete-access-rule-modal') {
+        vpn.deleteVpnAccessRule();
+    }
+}
+
+$(document).ready(function () {
+    vpn.formatVpnTimestamps();
+});
+</script>
+<th:block layout:fragment="post-scripts">
+    <th:block th:replace="~{vpn/network/scripts :: common}"/>
+</th:block>
+</body>
+</html>

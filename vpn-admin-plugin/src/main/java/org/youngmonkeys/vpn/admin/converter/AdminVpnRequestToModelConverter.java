@@ -33,6 +33,7 @@ import org.youngmonkeys.vpn.model.SaveVpnEnrollmentKeyModel;
 import org.youngmonkeys.vpn.model.SaveVpnNetworkModel;
 
 import static com.tvd12.ezyfox.io.EzyStrings.isBlank;
+import static org.youngmonkeys.ezyplatform.util.StringConverters.toNotNull;
 import static org.youngmonkeys.ezyplatform.util.StringConverters.trimOrNull;
 
 @EzySingleton
@@ -75,12 +76,12 @@ public class AdminVpnRequestToModelConverter {
     ) {
         return SaveVpnAccessRuleModel.builder()
             .networkId(request.getNetworkId())
-            .name(trimOrNull(request.getName()))
+            .name(toNotNull(trimOrNull(request.getName())))
             .sourceType(trimOrNull(request.getSourceType()))
             .sourceValue(trimOrNull(request.getSourceValue()))
             .destinationType(trimOrNull(request.getDestinationType()))
             .destinationValue(trimOrNull(request.getDestinationValue()))
-            .ports(trimOrNull(request.getPorts()))
+            .ports(toNotNull(trimOrNull(request.getPorts())))
             .priority(request.getPriority())
             .status(
                 isBlank(request.getStatus())
@@ -95,7 +96,7 @@ public class AdminVpnRequestToModelConverter {
     ) {
         return SaveVpnEnrollmentKeyModel.builder()
             .networkId(request.getNetworkId())
-            .name(trimOrNull(request.getName()))
+            .name(toNotNull(trimOrNull(request.getName())))
             .usageType(trimOrNull(request.getUsageType()))
             .tags(trimOrNull(request.getTags()))
             .expiredAt(request.getExpiredAt())

@@ -1,0 +1,167 @@
+<!--
+ ~ Copyright 2026 youngmonkeys.org
+ ~
+ ~ Licensed under the ezyplatform, Version 1.0.0 (the "License");
+ ~ you may not use this file except in compliance with the License.
+ ~ You may obtain a copy of the License at
+ ~
+ ~     https://youngmonkeys.org/licenses/ezyplatform-1.0.0.txt
+ ~
+ ~ Unless required by applicable law or agreed to in writing, software
+ ~ distributed under the License is distributed on an "AS IS" BASIS,
+ ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ ~ See the License for the specific language governing permissions and
+ ~ limitations under the License.
+-->
+
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="content(accessRule)">
+    <form class="form-horizontal" id="vpnAccessRuleForm" onsubmit="return false;">
+        <input type="hidden" name="networkId" th:value="${accessRule != null ? accessRule.networkId : 0}">
+        <div class="form-group row">
+            <label for="vpnAccessRuleName" class="col-md-3 col-form-label">
+                [[#{name}]] (<span class="text-danger">*</span>)
+            </label>
+            <div class="col-md-6">
+                <input type="text" name="name" id="vpnAccessRuleName" class="form-control" maxlength="120" th:value="${accessRule != null ? accessRule.name : ''}" th:placeholder="#{name}">
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnAccessRuleNameErrorLabel" for="vpnAccessRuleName">
+                <i class="far fa-times-circle"></i> <span id="vpnAccessRuleNameError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <label for="vpnAccessRuleSourceType" class="col-md-3 col-form-label">
+                [[#{source_type}]] (<span class="text-danger">*</span>)
+            </label>
+            <div class="col-md-6">
+                <select name="sourceType" id="vpnAccessRuleSourceType" class="form-control form-select">
+                    <option th:each="enumValue : ${sourceTypeValues}" th:value="${enumValue}" th:selected="${accessRule != null && enumValue.toString() == accessRule.sourceType}">
+                        [[#{${'' + enumValue.toString().toLowerCase()}}]]
+                    </option>
+                </select>
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnAccessRuleSourceTypeErrorLabel" for="vpnAccessRuleSourceType">
+                <i class="far fa-times-circle"></i> <span id="vpnAccessRuleSourceTypeError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <label for="vpnAccessRuleSourceValue" class="col-md-3 col-form-label">
+                [[#{source_value}]]
+            </label>
+            <div class="col-md-6">
+                <input type="text" name="sourceValue" id="vpnAccessRuleSourceValue" class="form-control" maxlength="255" th:value="${accessRule != null ? accessRule.sourceValue : ''}" th:placeholder="#{source_value}">
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnAccessRuleSourceValueErrorLabel" for="vpnAccessRuleSourceValue">
+                <i class="far fa-times-circle"></i> <span id="vpnAccessRuleSourceValueError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <label for="vpnAccessRuleDestinationType" class="col-md-3 col-form-label">
+                [[#{destination_type}]] (<span class="text-danger">*</span>)
+            </label>
+            <div class="col-md-6">
+                <select name="destinationType" id="vpnAccessRuleDestinationType" class="form-control form-select">
+                    <option th:each="enumValue : ${destinationTypeValues}" th:value="${enumValue}" th:selected="${accessRule != null && enumValue.toString() == accessRule.destinationType}">
+                        [[#{${'' + enumValue.toString().toLowerCase()}}]]
+                    </option>
+                </select>
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnAccessRuleDestinationTypeErrorLabel" for="vpnAccessRuleDestinationType">
+                <i class="far fa-times-circle"></i> <span id="vpnAccessRuleDestinationTypeError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <label for="vpnAccessRuleDestinationValue" class="col-md-3 col-form-label">
+                [[#{destination_value}]]
+            </label>
+            <div class="col-md-6">
+                <input type="text" name="destinationValue" id="vpnAccessRuleDestinationValue" class="form-control" maxlength="255" th:value="${accessRule != null ? accessRule.destinationValue : ''}" th:placeholder="#{destination_value}">
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnAccessRuleDestinationValueErrorLabel" for="vpnAccessRuleDestinationValue">
+                <i class="far fa-times-circle"></i> <span id="vpnAccessRuleDestinationValueError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <label for="vpnAccessRulePorts" class="col-md-3 col-form-label">
+                [[#{ports}]]
+            </label>
+            <div class="col-md-6">
+                <input type="text" name="ports" id="vpnAccessRulePorts" class="form-control" maxlength="255" th:value="${accessRule != null ? accessRule.ports : ''}" th:placeholder="#{ports}">
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnAccessRulePortsErrorLabel" for="vpnAccessRulePorts">
+                <i class="far fa-times-circle"></i> <span id="vpnAccessRulePortsError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <label for="vpnAccessRulePriority" class="col-md-3 col-form-label">
+                [[#{priority}]]
+            </label>
+            <div class="col-md-6">
+                <input type="number" name="priority" id="vpnAccessRulePriority" class="form-control" step="1" min="0" th:value="${accessRule != null ? accessRule.priority : ''}" th:placeholder="#{priority}">
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnAccessRulePriorityErrorLabel" for="vpnAccessRulePriority">
+                <i class="far fa-times-circle"></i> <span id="vpnAccessRulePriorityError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <label for="vpnAccessRuleStatus" class="col-md-3 col-form-label">
+                [[#{status}]]
+            </label>
+            <div class="col-md-6">
+                <select name="status" id="vpnAccessRuleStatus" class="form-control form-select">
+                    <option th:each="enumValue : ${accessRuleStatuses}" th:value="${enumValue}" th:selected="${accessRule != null && enumValue.toString() == accessRule.status}">
+                        [[#{${'' + enumValue.toString().toLowerCase()}}]]
+                    </option>
+                </select>
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnAccessRuleStatusErrorLabel" for="vpnAccessRuleStatus">
+                <i class="far fa-times-circle"></i> <span id="vpnAccessRuleStatusError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <div class="col-md-3"></div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-primary btn-block" onclick="vpn.saveVpnAccessRule();">
+                    [[${accessRule != null ? #messages.msg('update') : #messages.msg('save')}]]
+                </button>
+            </div>
+            <div class="col-md-2 pl-sm-0">
+                <a class="btn btn-secondary btn-block mt-2 mt-sm-0" href="/vpn/access-rules">[[#{cancel}]]</a>
+            </div>
+            <div class="col-md-5"></div>
+        </div>
+    </form>
+</th:block>
+<script th:fragment="scripts">
+vpn.saveVpnAccessRule = function () {
+    var formData = ezyadmin.formDataToObject('vpnAccessRuleForm');
+    vpn.readVpnDateInputs('vpnAccessRuleForm', formData);
+    formData.networkId = parseInt(formData.networkId) || 0;
+    formData.priority = parseInt(formData.priority) || 0;
+    var itemId = vpn.selectedVpnAccessRuleId;
+    $.ajax({
+        url: itemId
+            ? '/vpn/api/v1/access-rules/' + itemId
+            : '/vpn/api/v1/access-rules/add',
+        type: itemId ? 'PUT' : 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(formData),
+        success: function (data) {
+            window.location = '/vpn/access-rules/' + (itemId || data.id)
+                + vpn.getVpnLangQuery();
+        },
+        error: function (e) {
+            ezyadmin.processUpdateApiErrors(formData, e);
+        }
+    });
+}
+
+$(document).ready(function () {
+    vpn.initVpnDateInputs('vpnAccessRuleForm');
+});
+</script>
+</body>
+</html>

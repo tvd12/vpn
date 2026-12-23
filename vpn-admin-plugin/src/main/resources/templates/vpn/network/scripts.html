@@ -1,0 +1,105 @@
+<!--
+ ~ Copyright 2026 youngmonkeys.org
+ ~
+ ~ Licensed under the ezyplatform, Version 1.0.0 (the "License");
+ ~ you may not use this file except in compliance with the License.
+ ~ You may obtain a copy of the License at
+ ~
+ ~     https://youngmonkeys.org/licenses/ezyplatform-1.0.0.txt
+ ~
+ ~ Unless required by applicable law or agreed to in writing, software
+ ~ distributed under the License is distributed on an "AS IS" BASIS,
+ ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ ~ See the License for the specific language governing permissions and
+ ~ limitations under the License.
+-->
+
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:th="http://www.thymeleaf.org">
+<body>
+<script th:fragment="common">
+vpn.getVpnLangQuery = function () {
+    return ezyadmin.lang ? '?lang=' + ezyadmin.lang : '';
+}
+
+vpn.formatVpnTimestamp = function (timestamp, withTime) {
+    var value = parseInt(timestamp) || 0;
+    if (value <= 0) {
+        return '';
+    }
+    return withTime
+        ? ezyadmin.formatTimeStamp(value)
+        : ezyadmin.formatTimeStampDate(value);
+}
+
+vpn.setVpnDateInputValue = function (inputId, timestamp, withTime) {
+    var value = parseInt(timestamp) || 0;
+    $('#' + inputId)
+        .attr('data-timestamp', value)
+        .val(vpn.formatVpnTimestamp(value, withTime));
+}
+
+vpn.createVpnDatePicker = function (inputId, withTime, onChange) {
+    var input = $('#' + inputId);
+    var modal = input.closest('.modal');
+    ezyadmin.createDateRangePicker(
+        '#' + inputId,
+        {
+            autoUpdateInput: false,
+            singleDatePicker: true,
+            parentEl: modal.length ? modal : 'body',
+            opens: getComputedStyle(input[0]).direction === 'rtl' ? 'right' : 'left',
+            timePicker: withTime,
+            timePicker24Hour: true,
+            locale: {
+                format: withTime
+                    ? ezyadmin.defaultDateTimeFormat
+                    : (ezyadmin.defaultDateFormat || 'YYYY-MM-DD')
+            }
+        },
+        function (start) {
+            var timestamp = withTime
+                ? start.valueOf()
+                : start.clone().startOf('day').valueOf();
+            vpn.setVpnDateInputValue(inputId, timestamp, withTime);
+            if (onChange) {
+                onChange(timestamp);
+            }
+        }
+    );
+    input.on('input', function () {
+        if (!$(this).val()) {
+            input.attr('data-timestamp', 0);
+            if (onChange) {
+                onChange(0);
+            }
+        }
+    });
+}
+
+vpn.initVpnDateInputs = function (containerId) {
+    $('#' + containerId + ' [data-vpn-date-input]').each(function () {
+        var withTime = $(this).attr('data-vpn-date-input') === 'datetime';
+        vpn.setVpnDateInputValue(this.id, $(this).attr('data-timestamp'), withTime);
+        vpn.createVpnDatePicker(this.id, withTime);
+    });
+}
+
+vpn.readVpnDateInputs = function (containerId, formData) {
+    $('#' + containerId + ' [data-vpn-date-input]').each(function () {
+        formData[this.name] = parseInt($(this).attr('data-timestamp')) || 0;
+    });
+}
+
+vpn.formatVpnTimestamps = function () {
+    $('[data-vpn-timestamp]').each(function () {
+        var withTime = $(this).attr('data-vpn-timestamp') === 'datetime';
+        $(this).text(
+            vpn.formatVpnTimestamp($(this).attr('data-value'), withTime)
+        );
+    });
+}
+</script>
+</body>
+</html>

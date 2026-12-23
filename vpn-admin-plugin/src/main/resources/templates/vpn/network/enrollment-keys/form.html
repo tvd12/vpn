@@ -1,0 +1,129 @@
+<!--
+ ~ Copyright 2026 youngmonkeys.org
+ ~
+ ~ Licensed under the ezyplatform, Version 1.0.0 (the "License");
+ ~ you may not use this file except in compliance with the License.
+ ~ You may obtain a copy of the License at
+ ~
+ ~     https://youngmonkeys.org/licenses/ezyplatform-1.0.0.txt
+ ~
+ ~ Unless required by applicable law or agreed to in writing, software
+ ~ distributed under the License is distributed on an "AS IS" BASIS,
+ ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ ~ See the License for the specific language governing permissions and
+ ~ limitations under the License.
+-->
+
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="content(enrollmentKey)">
+    <form class="form-horizontal" id="vpnEnrollmentKeyForm" onsubmit="return false;">
+        <input type="hidden" name="networkId" th:value="${enrollmentKey != null ? enrollmentKey.networkId : 0}">
+        <div class="form-group row">
+            <label for="vpnEnrollmentKeyName" class="col-md-3 col-form-label">
+                [[#{name}]] (<span class="text-danger">*</span>)
+            </label>
+            <div class="col-md-6">
+                <input type="text" name="name" id="vpnEnrollmentKeyName" class="form-control" maxlength="120" th:value="${enrollmentKey != null ? enrollmentKey.name : ''}" th:placeholder="#{name}">
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnEnrollmentKeyNameErrorLabel" for="vpnEnrollmentKeyName">
+                <i class="far fa-times-circle"></i> <span id="vpnEnrollmentKeyNameError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <label for="vpnEnrollmentKeyUsageType" class="col-md-3 col-form-label">
+                [[#{usage_type}]] (<span class="text-danger">*</span>)
+            </label>
+            <div class="col-md-6">
+                <select name="usageType" id="vpnEnrollmentKeyUsageType" class="form-control form-select">
+                    <option th:each="enumValue : ${usageTypeValues}" th:value="${enumValue}" th:selected="${enrollmentKey != null && enumValue.toString() == enrollmentKey.usageType}">
+                        [[#{${'' + enumValue.toString().toLowerCase()}}]]
+                    </option>
+                </select>
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnEnrollmentKeyUsageTypeErrorLabel" for="vpnEnrollmentKeyUsageType">
+                <i class="far fa-times-circle"></i> <span id="vpnEnrollmentKeyUsageTypeError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <label for="vpnEnrollmentKeyTags" class="col-md-3 col-form-label">
+                [[#{tags}]]
+            </label>
+            <div class="col-md-6">
+                <input type="text" name="tags" id="vpnEnrollmentKeyTags" class="form-control" maxlength="500" th:value="${enrollmentKey != null ? enrollmentKey.tags : ''}" th:placeholder="#{tags}">
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnEnrollmentKeyTagsErrorLabel" for="vpnEnrollmentKeyTags">
+                <i class="far fa-times-circle"></i> <span id="vpnEnrollmentKeyTagsError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <label for="vpnEnrollmentKeyExpiredAt" class="col-md-3 col-form-label">
+                [[#{expires_at}]]
+            </label>
+            <div class="col-md-6">
+                <input type="text" name="expiredAt" id="vpnEnrollmentKeyExpiredAt" class="form-control" autocomplete="off" data-vpn-date-input="datetime" th:attr="data-timestamp=${enrollmentKey != null ? enrollmentKey.expiredAt : 0}" th:placeholder="#{expires_at}">
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnEnrollmentKeyExpiredAtErrorLabel" for="vpnEnrollmentKeyExpiredAt">
+                <i class="far fa-times-circle"></i> <span id="vpnEnrollmentKeyExpiredAtError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <label for="vpnEnrollmentKeyStatus" class="col-md-3 col-form-label">
+                [[#{status}]]
+            </label>
+            <div class="col-md-6">
+                <select name="status" id="vpnEnrollmentKeyStatus" class="form-control form-select">
+                    <option th:each="enumValue : ${enrollmentKeyStatuses}" th:value="${enumValue}" th:selected="${enrollmentKey != null && enumValue.toString() == enrollmentKey.status}">
+                        [[#{${'' + enumValue.toString().toLowerCase()}}]]
+                    </option>
+                </select>
+            </div>
+            <label class="col-md-3 col-form-label text-danger d-none" id="vpnEnrollmentKeyStatusErrorLabel" for="vpnEnrollmentKeyStatus">
+                <i class="far fa-times-circle"></i> <span id="vpnEnrollmentKeyStatusError"></span>
+            </label>
+        </div>
+        <div class="form-group row">
+            <div class="col-md-3"></div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-primary btn-block" onclick="vpn.saveVpnEnrollmentKey();">
+                    [[${enrollmentKey != null ? #messages.msg('update') : #messages.msg('save')}]]
+                </button>
+            </div>
+            <div class="col-md-2 pl-sm-0">
+                <a class="btn btn-secondary btn-block mt-2 mt-sm-0" href="/vpn/enrollment-keys">[[#{cancel}]]</a>
+            </div>
+            <div class="col-md-5"></div>
+        </div>
+    </form>
+</th:block>
+<script th:fragment="scripts">
+vpn.saveVpnEnrollmentKey = function () {
+    var formData = ezyadmin.formDataToObject('vpnEnrollmentKeyForm');
+    vpn.readVpnDateInputs('vpnEnrollmentKeyForm', formData);
+    formData.networkId = parseInt(formData.networkId) || 0;
+    var itemId = vpn.selectedVpnEnrollmentKeyId;
+    $.ajax({
+        url: itemId
+            ? '/vpn/api/v1/enrollment-keys/' + itemId
+            : '/vpn/api/v1/enrollment-keys/add',
+        type: itemId ? 'PUT' : 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(formData),
+        success: function (data) {
+            window.location = '/vpn/enrollment-keys/' + (itemId || data.id)
+                + vpn.getVpnLangQuery();
+        },
+        error: function (e) {
+            ezyadmin.processUpdateApiErrors(formData, e);
+        }
+    });
+}
+
+$(document).ready(function () {
+    vpn.initVpnDateInputs('vpnEnrollmentKeyForm');
+});
+</script>
+</body>
+</html>

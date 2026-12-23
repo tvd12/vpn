@@ -1,0 +1,235 @@
+<!--
+ ~ Copyright 2026 youngmonkeys.org
+ ~
+ ~ Licensed under the ezyplatform, Version 1.0.0 (the "License");
+ ~ you may not use this file except in compliance with the License.
+ ~ You may obtain a copy of the License at
+ ~
+ ~     https://youngmonkeys.org/licenses/ezyplatform-1.0.0.txt
+ ~
+ ~ Unless required by applicable law or agreed to in writing, software
+ ~ distributed under the License is distributed on an "AS IS" BASIS,
+ ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ ~ See the License for the specific language governing permissions and
+ ~ limitations under the License.
+-->
+
+<!DOCTYPE html>
+<html
+        xmlns="http://www.w3.org/1999/xhtml"
+        xmlns:th="http://www.thymeleaf.org"
+        xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+        layout:decorate="~{ezyadmin}">
+<head>
+    <script>
+        var vpn = {};
+    </script>
+</head>
+<body>
+<div layout:fragment="content" class="row">
+    <div class="col-lg-6 col-md-4"></div>
+    <div class="col-lg-3 col-md-4 page-search">
+        <label class="white-space-nowrap d-md-block d-none">
+            [[#{status}]]:
+        </label>
+        <select class="form-control form-select" id="vpnEnrollmentKeySearchStatus" onchange="vpn.searchVpnEnrollmentKey('status', this.value);">
+            <option value="">[[#{all}]]</option>
+            <option th:each="itemStatus : ${enrollmentKeyStatuses}" th:value="${itemStatus}">
+                [[#{${itemStatus.toString().toLowerCase()}}]]
+            </option>
+        </select>
+    </div>
+    <div class="col-lg-3 col-md-4 page-search">
+        <label class="white-space-nowrap d-md-block d-none">
+            [[#{limit}]]:
+        </label>
+        <select class="form-control form-select" id="vpnEnrollmentKeySearchLimit" onchange="vpn.searchVpnEnrollmentKey('limit', this.value);">
+            <option value="30">30 [[#{item_s}]]</option>
+            <option value="50">50 [[#{item_s}]]</option>
+            <option value="100">100 [[#{item_s}]]</option>
+            <option value="200">200 [[#{item_s}]]</option>
+            <option value="500">500 [[#{item_s}]]</option>
+        </select>
+    </div>
+    <div class="col-lg-12">
+        <div class="card">
+            <div class="card-body table-responsive p-0">
+                <table class="table table-bordered table-hover text-nowrap align-middle-cells">
+                    <thead>
+                    <tr>
+                        <th class="text-center pl-2p5">[[#{id}]]</th>
+                        <th>[[#{name}]]</th>
+                        <th>[[#{usage_type}]]</th>
+                        <th>[[#{tags}]]</th>
+                        <th>[[#{expires_at}]]</th>
+                        <th class="text-center">[[#{status}]]</th>
+                        <th class="text-center">[[#{actions}]]</th>
+                    </tr>
+                    </thead>
+                    <tbody id="vpnEnrollmentKeyListBody">
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer clearfix">
+                <span>
+                    <span id="vpnEnrollmentKeyCountText">0</span>
+                    [[${#strings.toLowerCase(#messages.msg('of'))}]]
+                    <span id="vpnEnrollmentKeyTotalText">0</span>
+                    [[${#strings.toLowerCase(#messages.msg('items'))}]]
+                </span>
+                <ul class="pagination pagination-sm m-0 float-right">
+                    <li class="page-item">
+                        <a class="page-link cursor-pointer" id="vpnEnrollmentKeyFirstPageButton">
+                            <i class="fas fa-arrow-circle-left pl-1 pr-1"></i>
+                        </a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link cursor-pointer" id="vpnEnrollmentKeyPrevPageButton">[[#{prev}]]</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link cursor-pointer" id="vpnEnrollmentKeyNextPageButton">[[#{next}]]</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link cursor-pointer" id="vpnEnrollmentKeyLastPageButton">
+                            <i class="fas fa-arrow-circle-right pl-1 pr-1"></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+<script layout:fragment="scripts">
+vpn.vpnEnrollmentKeySearch = {
+    limit: 30
+};
+
+ezyadmin.onNewButtonClick = function () {
+    window.location = '/vpn/enrollment-keys/add' + vpn.getVpnLangQuery();
+}
+
+vpn.changeVpnEnrollmentKeyBrowserUrl = function () {
+    var params = [];
+    Object.keys(vpn.vpnEnrollmentKeySearch).forEach(function (key) {
+        var value = vpn.vpnEnrollmentKeySearch[key];
+        if (key !== 'limit' && value) {
+            params.push(key + '=' + encodeURIComponent(value));
+        }
+    });
+    if (ezyadmin.lang) {
+        params.push('lang=' + ezyadmin.lang);
+    }
+    window.history.pushState(
+        {},
+        '',
+        location.pathname + (params.length ? '?' + params.join('&') : '')
+    );
+}
+
+vpn.searchVpnEnrollmentKey = function (key, value) {
+    vpn.vpnEnrollmentKeySearch[key] = value;
+    vpn.fetchVpnEnrollmentKeyList();
+    vpn.changeVpnEnrollmentKeyBrowserUrl();
+}
+
+vpn.onKeydownToSearchVpnEnrollmentKey = function (e, key) {
+    if (event.key === 'Enter' || !$(e).val()) {
+        vpn.searchVpnEnrollmentKey(key || 'keyword', $(e).val().trim());
+    }
+}
+
+$('#vpnEnrollmentKeyFirstPageButton').click(() => {
+    vpn.fetchVpnEnrollmentKeyList('first');
+});
+$('#vpnEnrollmentKeyLastPageButton').click(() => {
+    vpn.fetchVpnEnrollmentKeyList('last');
+});
+$('#vpnEnrollmentKeyNextPageButton').click(() => {
+    vpn.fetchVpnEnrollmentKeyList('next');
+});
+$('#vpnEnrollmentKeyPrevPageButton').click(() => {
+    vpn.fetchVpnEnrollmentKeyList('prev');
+});
+
+vpn.fetchVpnEnrollmentKeyList = function (action) {
+    var queryString = '';
+    Object.keys(vpn.vpnEnrollmentKeySearch).forEach(function (key) {
+        var value = vpn.vpnEnrollmentKeySearch[key];
+        if (key !== 'limit' && value) {
+            queryString += '&' + key + '=' + encodeURIComponent(value);
+        }
+    });
+    if (action === 'next') {
+        if (vpn.lastVpnEnrollmentKeyToken && vpn.lastVpnEnrollmentKeyToken.next) {
+            queryString += '&nextPageToken=' + vpn.lastVpnEnrollmentKeyToken.next;
+        } else {
+            return;
+        }
+    } else if (action === 'prev') {
+        if (vpn.lastVpnEnrollmentKeyToken && vpn.lastVpnEnrollmentKeyToken.prev) {
+            queryString += '&prevPageToken=' + vpn.lastVpnEnrollmentKeyToken.prev;
+        } else {
+            return;
+        }
+    } else if (action === 'last') {
+        queryString += '&lastPage=true';
+    }
+    $.ajax({
+        url: '/vpn/api/v1/enrollment-keys?limit=' + vpn.vpnEnrollmentKeySearch.limit + queryString,
+        type: 'GET',
+        dataType: 'json'
+    })
+        .done(function (data) {
+            $('#vpnEnrollmentKeyCountText').text(data.count);
+            $('#vpnEnrollmentKeyTotalText').text(ezyadmin.formatNumberWithCommas(data.total));
+            vpn.lastVpnEnrollmentKeyToken = data.pageToken;
+            $('#vpnEnrollmentKeyListBody').html(
+                data.items.map(vpn.buildVpnEnrollmentKeyListItemHtml).join('')
+            );
+            $('#vpnEnrollmentKeyNextPageButton').toggleClass('text-secondary', !data.continuation.hasNext);
+            $('#vpnEnrollmentKeyPrevPageButton').toggleClass('text-secondary', !data.continuation.hasPrevious);
+        })
+        .fail(function (e) {
+            ezyadmin.processGetApiErrors(e);
+        });
+}
+
+vpn.buildVpnEnrollmentKeyListItemHtml = function (item) {
+    var langQuery = vpn.getVpnLangQuery();
+    var detailsUrl = `/vpn/enrollment-keys/${item.id}${langQuery}`;
+    return `
+        <tr>
+            <td class="text-center pl-2p5"><a href="${detailsUrl}">${item.id}</a></td>
+            <td><a href="${detailsUrl}">${ezyadmin.escapeHtml(String(item.name || ''))}</a></td>
+            <td>${item.usageType ? ezyadmin.getI18nMessage('' + item.usageType.toLowerCase()) : ''}</td>
+            <td>${ezyadmin.escapeHtml(String(item.tags || ''))}</td>
+            <td>${vpn.formatVpnTimestamp(item.expiredAt, true)}</td>
+            <td class="text-center ${ezyadmin.getTextColorByStatus(item.status)}">${ezyadmin.getI18nMessage(item.status.toLowerCase())}</td>
+            <td class="text-center">
+                <a class="btn btn-link pr-1" href="${detailsUrl}">
+                    <i class="fas fa-eye text-info"></i>
+                </a>
+                <a class="btn btn-link pl-1" href="/vpn/enrollment-keys/${item.id}/edit${langQuery}">
+                    <i class="fas fa-edit text-primary"></i>
+                </a>
+            </td>
+        </tr>
+        `;
+}
+
+$(document).ready(function () {
+    var params = new URLSearchParams(location.search);
+    params.forEach(function (value, key) {
+        if (key !== 'lang') {
+            vpn.vpnEnrollmentKeySearch[key] = value;
+        }
+    });
+    $('#vpnEnrollmentKeySearchStatus').val(vpn.vpnEnrollmentKeySearch.status || '');
+    vpn.fetchVpnEnrollmentKeyList();
+});
+</script>
+<th:block layout:fragment="post-scripts">
+    <th:block th:replace="~{vpn/network/scripts :: common}"/>
+</th:block>
+</body>
+</html>

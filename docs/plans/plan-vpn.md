@@ -1,6 +1,6 @@
 # Plan: VPN mesh (2 máy thông nhau qua WireGuard, EzyPlatform điều phối)
 
-Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1 và 2 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender cho thiết bị), chưa build/test. Tiếp theo là bước 3 (màn admin). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
+Trạng thái (2026-12-23): các quyết định ở mục 2 đã chốt. Đã dựng khung project. Bước 1, 2, 3 xong phần code (6 bảng, các lớp dữ liệu, phân trang, index appender, 3 màn admin), chưa build/test. Tiếp theo là bước 4 (màn settings). Chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/scripts.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
 
 ## 1. Bối cảnh
 
@@ -233,4 +233,28 @@ Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đ�
   - JS autocomplete thiết bị (`--only js`, sau khi có `templates/vpn/scripts/suggestion.html`); dùng ở form luật truy cập khi chọn loại `DEVICE`.
   - Dòng `vpn_devices_index` trên màn settings, i18n `vpn_device_indexer` và `vpn_device_indexer_guide`.
   - Ô tìm keyword ở màn danh sách thiết bị.
+
+### Bước 3 (2026-12-23): xong phần code, chưa build/test
+
+- Sinh bằng `ezyplatform-gen-admin-screens`; cấu hình ở `.claude/gen-admin-screens.json` (`entityPrefix: Vpn`, `keyPrefix: vpn`). Template nằm ở `templates/vpn/network/<uri>/`, script chung ở `templates/vpn/network/scripts.html` (`vpn.getVpnLangQuery`, `vpn.formatVpnTimestamp`, date picker).
+- 3 màn, menu đặt thẳng dưới `top.vpn`, không dùng menu group:
+  - Thiết bị (`/vpn/devices`): chỉ đọc (danh sách và chi tiết), lọc keyword và trạng thái. API `GET /vpn/api/v1/devices`, `/devices/{id}`, `/devices/suggest`. Suggest đi qua controller service và decorator.
+  - Luật truy cập (`/vpn/access-rules`) và enrollment key (`/vpn/enrollment-keys`): đủ danh sách, chi tiết, thêm, sửa, xoá, lọc theo trạng thái. `networkId` là input ẩn (giá trị 0 khi thêm mới).
+- Mỗi màn có validator, model decorator, controller service, API controller và view controller. View controller gửi key i18n của enum: trạng thái, `VpnAccessRuleTargetType`, `VpnEnrollmentKeyUsageType`; key không có tiền tố (`all`, `tag`, `device`, `one_time`, `reusable`, `pending`, `disabled`, `revoked`...).
+- Có thêm `AdminVpnValidators` và `AdminVpnDecorators`, copy từ EzyERP.
+- i18n: key đặt theo giá trị, nhóm `# vpn`. File en chỉ giữ key không suy ra được từ tên key. `delete_confirmation` là key riêng của VPN vì platform không có.
+- Thêm index `index_updated_at_id` (`updated_at`, `id`) cho `vpn_devices`, phục vụ appender.
+- Gotcha của generator (để lần sau đỡ mất công):
+  - Generator cần menu group manager/controller, `suggestion.html`, `AdminVpnPartnerValidator` (để lấy license Java) và `templates/vpn/partner/list.html` (license HTML). Đã tạo stub, chạy xong thì xoá.
+  - Generator luôn sinh `AdminVpnInventoryWarehouseService` (phụ thuộc ecommerce) và block autocomplete sản phẩm trong `suggestion.html`. Đã xoá cả hai.
+  - Filter trong spec cần key `name` (`{"name": "status"}`), không phải `type`.
+  - Đã sửa launcher của skill dùng chung: thêm `tableConstPrefix`, tự dò từ `<Prefix>TableNames` (`TABLE_NAME_` ở đây, EzyERP vẫn là `TABLE_ERP_`).
+  - Màn có form coi field không nằm trong form là input ẩn, nên field chỉ để hiển thị phải nằm ở màn `readonly`.
+- Còn lại cho các bước sau:
+  - Bước 4: dòng appender `vpn_devices_index` ở màn settings.
+  - Bước 6:
+    - Mạng mặc định (tạo khi cài hoặc lần đầu dùng); controller service điền `networkId` khi request gửi 0.
+    - Sinh `keyHash`/`keyPrefix` cho enrollment key (generator NOTE: hai cột NOT NULL nhưng không có trong request) và hiện key đúng một lần sau khi tạo.
+    - Màn thiết bị: sửa tên/tag, duyệt, tắt, thu hồi.
+  - Bước 7: form luật truy cập dùng `vpn.registerVpnDeviceAutocomplete` khi loại là `DEVICE`; `ports` rỗng nghĩa là `*`.
 
