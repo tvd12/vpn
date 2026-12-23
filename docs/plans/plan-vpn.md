@@ -1,0 +1,200 @@
+# Plan: VPN mesh (2 máy thông nhau qua WireGuard, EzyPlatform điều phối)
+
+Trạng thái (2026-12-23): đã dựng khung project `vpn` (pom gốc, `vpn-sdk`, `vpn-admin-plugin`, converters nền, menu gốc, i18n gốc, startup test), chưa build. Các quyết định ở mục 2 là đề xuất, đang chờ user chốt (các mục đánh dấu "chờ chốt"). Chưa làm bước code nào, chưa chạy phase kiểm thử nào. SQL: bảng mới nằm ở `vpn-admin-plugin/src/main/resources/scripts/vpn.sql` (plugin chưa phát hành, nên chưa cần file ALTER).
+
+## 1. Bối cảnh
+
+- EzyPlatform chưa có tính năng VPN nào. `ezyplatform-apps/tools` hiện có `ezyai-agent`, `ezyplatform-backup`, `ezyplatform-disk-space`, `ezyplatform-scanner`, `ezyplatform-tool-sample`, không có tool mạng.
+- Mục tiêu: người dùng cài một agent lên mỗi máy (laptop, server, VPS), đăng nhập vào site EzyPlatform, rồi các máy được phép sẽ thấy nhau qua địa chỉ IP riêng (ví dụ `100.64.0.2` ping được `100.64.0.3`), kể cả khi cả hai đều nằm sau NAT.
+- Một tool Go đứng một mình chỉ làm được khi có ít nhất một máy mở được port UDP và người dùng tự trao đổi key. Muốn tự động thì cần một máy chủ điều phối. Máy chủ này không chuyển dữ liệu mà chỉ làm 4 việc:
+  1. Đăng ký thiết bị và public key.
+  2. Cấp IP trong mạng ảo.
+  3. Phân quyền máy nào được nối với máy nào.
+  4. Trao đổi endpoint (IP:port public) giữa các máy.
+- Dữ liệu đi thẳng giữa 2 máy (P2P) sau khi đục được NAT. Nếu NAT đối xứng (symmetric NAT, hay gặp trên 4G hoặc mạng công ty) thì không đục được và cần relay. Relay để sang giai đoạn 2.
+
+## 2. Quyết định (đề xuất, chờ chốt)
+
+1. Thành phần của giai đoạn 1: `vpn-sdk`, `vpn-admin-plugin` và agent Go `vpn-agent`. Chưa làm socket plugin, web plugin hay relay. (chờ chốt)
+2. Người sở hữu thiết bị là admin. Admin đăng ký máy của mình hoặc tạo enrollment key cho server không có trình duyệt. Thiết bị của user thường (cần web plugin) để giai đoạn 2. (chờ chốt)
+3. Giao thức đường hầm là WireGuard. Agent dùng thư viện `golang.zx2c4.com/wireguard` (wireguard-go, chạy userspace, có TUN) và `wgctrl`. Không tự cài đặt phần mã hoá.
+4. Signaling dùng HTTP:
+   - Agent gọi API của admin plugin bằng device token.
+   - Agent poll danh sách peer mỗi `vpn_poll_interval_seconds` giây, hỗ trợ long-poll bằng tham số `version`.
+   - Không cần socket.
+5. Dải địa chỉ:
+   - IPv4 lấy trong `100.64.0.0/10` (CGNAT, RFC 6598) để tránh trùng với mạng LAN `192.168.x.x`/`10.x.x.x` (RFC 1918).
+   - IPv6 dùng ULA `fd00::/8` (RFC 4193); làm sau, cột để sẵn.
+6. Private key sinh ra trên máy và không bao giờ rời khỏi máy. Server chỉ giữ public key.
+7. Phân quyền mặc định là chặn hết (deny). Admin tạo luật theo tag hoặc theo thiết bị. Server chỉ trả về cho mỗi máy những peer mà máy đó được phép thấy.
+8. Thiết bị mới ở trạng thái `PENDING` cho tới khi admin duyệt, nếu setting `vpn_require_device_approval = true`. Thiết bị đăng ký bằng enrollment key được duyệt sẵn.
+9. Tên project là `vpn`, package `org.youngmonkeys.vpn`, tiền tố lớp `Vpn`, bảng `vpn_*`. (chờ chốt: giữ `vpn` hay đổi `ezyvpn`)
+10. Agent Go nằm ngay trong project này, ở `vpn/vpn-agent` (Go module riêng, không đưa vào `ezyplatform-apps/tools`). Relay giai đoạn 2 cũng để ở đây (`vpn/vpn-relay`). Phát hành lên chợ dạng TOOL. (đã chốt 2026-12-23)
+
+## 3. Chuẩn và RFC phải theo
+
+Không cần tự cài một RFC nào từ đầu. Các chuẩn bên dưới đều có thư viện Go dùng sẵn. Việc của mình là dùng đúng và không tự chế giao thức thay thế.
+
+| Phần | Chuẩn | Áp dụng thế nào |
+|---|---|---|
+| Đường hầm | WireGuard (không phải RFC; có whitepaper và chuẩn Noise `Noise_IKpsk2`) | Dùng wireguard-go, giữ tương thích với WireGuard chính thức để máy Linux dùng được kernel module, máy khác dùng app WireGuard |
+| Mã hoá (nằm trong WireGuard) | RFC 7748 (X25519), RFC 8439 (ChaCha20-Poly1305), RFC 7693 (BLAKE2s), RFC 5869 (HKDF) | Thư viện lo; key dạng base64 32 byte như `wg genkey` |
+| Tìm IP:port public | STUN, RFC 8489 (thay RFC 5389) | Agent chỉ là STUN client gửi Binding Request, dùng `pion/stun`. Gói STUN phải đi chung socket UDP với WireGuard, nếu không NAT sẽ cấp port khác |
+| Hành vi NAT, đục NAT | RFC 4787 (NAT với UDP), RFC 5128 (P2P qua NAT) | Tham khảo để phân loại NAT, đặt keepalive 25 giây (WireGuard `PersistentKeepalive`) |
+| Gom và thử endpoint | ICE, RFC 8445 | Chỉ lấy ý tưởng: endpoint LAN, endpoint STUN, endpoint relay. Không cài ICE đầy đủ |
+| Relay (giai đoạn 2) | TURN, RFC 8656, hoặc relay riêng chuyển gói WireGuard đã mã hoá | Chốt ở giai đoạn 2. Dù chọn cách nào, relay cũng không đọc được dữ liệu |
+| Dải IP | RFC 6598, RFC 1918, RFC 4193 | Như quyết định 5 |
+| Đăng nhập agent | OAuth 2.0 (RFC 6749) + PKCE (RFC 7636), như EzyLogin CLI | Máy có trình duyệt thì đăng nhập kiểu EzyLogin CLI. Server không có trình duyệt thì dùng enrollment key; Device Authorization Grant (RFC 8628) để sau nếu cần |
+| MTU | Mặc định của WireGuard | Đặt MTU của TUN là 1420; cho cấu hình được khi mạng có PPPoE hoặc 4G |
+
+## 4. Mô hình nghiệp vụ
+
+### 4.1 Đối tượng
+
+- Mạng (`vpn_networks`): một dải IP và một tập thiết bị. Giai đoạn 1 có một mạng mặc định, tạo lúc cài.
+- Thiết bị (`vpn_devices`): một máy chạy agent. Mỗi thiết bị có public key, IP trong mạng, tag và trạng thái.
+- Endpoint (`vpn_device_endpoints`): các địa chỉ có thể dùng để tới thiết bị. Loại `LOCAL` là IP LAN, `STUN` là IP:port public, `RELAY` để giai đoạn 2.
+- Luật truy cập (`vpn_access_rules`): nguồn (tag hoặc thiết bị) được tới đích (tag hoặc thiết bị), có thể giới hạn port.
+- Enrollment key (`vpn_enrollment_keys`): khoá để server tự đăng ký mà không cần trình duyệt. Có hạn dùng, dùng một lần hoặc nhiều lần, gắn sẵn tag.
+- Device token (`vpn_device_tokens`): token của agent, lưu dạng hash, theo cách làm access token hash của platform.
+
+### 4.2 Luồng
+
+| Hành động | Ai làm | Tác động |
+|---|---|---|
+| `vpn-agent login` | Admin, trên máy cần thêm | Đăng nhập kiểu EzyLogin CLI và nhận admin token tạm thời |
+| `vpn-agent up` lần đầu | Agent | Sinh cặp key, gọi `register` với admin token hoặc enrollment key. Server tạo thiết bị, cấp IP, trả về device token. Agent lưu device token và bỏ admin token |
+| Duyệt thiết bị | Admin, trên màn Devices | Chuyển `PENDING` sang `ACTIVE` |
+| Heartbeat và báo endpoint | Agent, mỗi lần poll | Cập nhật `last_seen_at` và danh sách endpoint |
+| Lấy peer | Agent, mỗi lần poll | Trả về các peer `ACTIVE` mà luật cho phép, kèm public key, allowed IPs và endpoint |
+| Tắt hoặc thu hồi thiết bị | Admin | Thiết bị biến khỏi danh sách peer của máy khác trong một chu kỳ poll. Device token bị vô hiệu |
+| Đổi key | Agent | Gửi public key mới. Server tăng `version` để các peer cập nhật |
+
+### 4.3 Enum
+
+- `VpnDeviceStatus`: `PENDING`, `ACTIVE`, `DISABLED`, `REVOKED`.
+- `VpnEndpointType`: `LOCAL`, `STUN`, `RELAY`.
+- `VpnAccessRuleTargetType`: `ALL`, `TAG`, `DEVICE`.
+- `VpnNetworkStatus`, `VpnEnrollmentKeyStatus`, `VpnDeviceTokenStatus`: `ACTIVE`, `INACTIVE`.
+
+## 5. Settings (màn settings, skill `ezyplatform-admin-settings-page`)
+
+| Key | Kiểu | Mặc định | Ý nghĩa |
+|---|---|---|---|
+| `vpn_require_device_approval` | boolean | `true` | Thiết bị đăng ký bằng admin token phải chờ admin duyệt |
+| `vpn_poll_interval_seconds` | int | `15` | Chu kỳ agent poll peer |
+| `vpn_device_offline_after_seconds` | int | `120` | Không heartbeat quá thời gian này thì coi là offline |
+| `vpn_stun_servers` | danh sách, ngăn bằng dấu phẩy | `stun.cloudflare.com:3478,stun.l.google.com:19302` | STUN server agent dùng |
+| `vpn_tun_mtu` | int | `1420` | MTU gửi cho agent |
+| `vpn_device_token_expiration_days` | int | `365` | Hạn của device token, agent tự gia hạn khi gần hết hạn |
+
+## 6. Tích hợp
+
+- Đăng nhập: agent dùng cùng luồng với EzyLogin CLI (`~/.claude/skills/ezylogin-cli`) để lấy admin token. Cần kiểm tra luồng đó cho client_id riêng của `vpn-agent`.
+- Xác thực device token ở admin plugin: các API `/api/v1/vpn/agent/**` không dùng phiên admin mà dùng device token. Ở bước 5 phải đọc cách ezyplatform-admin cho API bỏ qua xác thực admin (annotation hoặc interceptor) rồi tự kiểm token trong validator.
+- Giai đoạn 2:
+  - Web plugin để user thường tự thêm máy.
+  - App Mac/iOS dùng `NEPacketTunnelProvider` và WireGuardKit, gọi cùng agent API.
+  - `vpn-relay`.
+
+## 7. Dữ liệu (`vpn.sql`)
+
+- `vpn_networks`: `id`, `name`, `ipv4_cidr` (`100.64.0.0/10`), `ipv6_cidr`, `status`, `created_at`, `updated_at`. UNIQUE (`name`).
+- `vpn_devices`:
+  - Cột: `id`, `network_id`, `owner_admin_id`, `name`, `hostname`, `os`, `agent_version`, `public_key` (varchar 64), `ipv4_address`, `ipv6_address`, `tags` (varchar, ngăn bằng dấu phẩy), `status`, `last_seen_at`, `key_updated_at`, `created_at`, `updated_at`.
+  - Ràng buộc: UNIQUE (`public_key`), UNIQUE (`network_id`, `ipv4_address`).
+  - Index: (`network_id`, `status`), (`owner_admin_id`).
+- `vpn_device_endpoints`: `id`, `device_id`, `endpoint_type`, `address` (varchar 100), `port`, `status`, `created_at`, `updated_at`. UNIQUE (`device_id`, `endpoint_type`, `address`, `port`).
+- `vpn_device_tokens`: `id`, `device_id`, `token_hash`, `status`, `expired_at`, `last_used_at`, `created_at`, `updated_at`. UNIQUE (`token_hash`), index (`device_id`, `status`).
+- `vpn_access_rules`: `id`, `network_id`, `source_type`, `source_value`, `destination_type`, `destination_value`, `ports` (varchar, `*` hoặc `22,443`), `priority`, `status`, `created_at`, `updated_at`. Index (`network_id`, `status`, `priority`).
+- `vpn_enrollment_keys`: `id`, `network_id`, `name`, `key_hash`, `key_prefix` (để hiển thị), `reusable`, `tags`, `used_count`, `expired_at`, `status`, `created_at`, `updated_at`. UNIQUE (`key_hash`).
+- `vpn_network_versions` hoặc cột `peer_version` trên `vpn_networks`: tăng mỗi khi thiết bị, endpoint hoặc luật thay đổi, để agent long-poll biết có gì mới. Chốt ở bước 5.
+
+## 8. Service chung trong SDK
+
+- `VpnIpAllocator`: cấp IP trống kế tiếp trong CIDR của mạng. UNIQUE (`network_id`, `ipv4_address`) chặn cấp trùng khi chạy đồng thời; trùng thì thử lại.
+- `VpnDeviceRegistrationService`: đăng ký (bằng admin hoặc enrollment key), cấp token, đổi key, thu hồi.
+- `VpnPeerService`: tính danh sách peer cho một thiết bị theo luật truy cập, kèm endpoint mới nhất và `version`.
+- `VpnDeviceTokenService`: sinh token ngẫu nhiên, lưu SHA-256, kiểm token, gia hạn.
+
+## 9. Màn hình admin (menu "VPN")
+
+- Thiết bị (`/devices`): lọc theo từ khoá, trạng thái và tag. Hành động: duyệt, tắt, thu hồi, sửa tên/tag, xem chi tiết (endpoint, last seen, các peer nhìn thấy).
+- Luật truy cập (`/access-rules`): CRUD, kèm phần xem trước "thiết bị A thấy những ai".
+- Enrollment key (`/enrollment-keys`): tạo (hiện key một lần duy nhất), thu hồi.
+- Mạng (`/networks`): giai đoạn 1 chỉ xem và sửa mạng mặc định.
+- Settings (`/settings`), có index appender cho thiết bị.
+
+## 10. Agent API (admin plugin, `/api/v1/vpn/agent`)
+
+- `POST /register`: header là admin token hoặc enrollment key. Body: `name`, `hostname`, `os`, `agentVersion`, `publicKey`. Trả về `deviceId`, `deviceToken`, `ipv4Address`, `networkCidr`, `mtu`, `stunServers`, `pollIntervalSeconds`.
+- `PUT /heartbeat`: dùng device token. Body là danh sách endpoint. Trả về `version`.
+- `GET /peers?version=`: dùng device token. Trả về các peer gồm `publicKey`, `allowedIps`, `endpoints`, `name`, `online`, kèm `version`.
+- `PUT /key`: dùng device token. Body là `publicKey` mới.
+
+## 11. Agent Go (`vpn-agent`)
+
+- Cấu trúc: `cmd/vpn-agent`, `internal/api`, `internal/config`, `internal/wg` (wireguard-go, TUN, wgctrl), `internal/stun`, `internal/service`.
+- Lệnh: `login`, `up`, `down`, `status`, `install-service` / `uninstall-service` (systemd, launchd, Windows service).
+- Cấu hình lưu ở `/etc/ezyplatform-vpn/` (Linux), `/Library/Application Support/EzyPlatform VPN/` (macOS) hoặc `%ProgramData%\EzyPlatform VPN\` (Windows). Private key chỉ root đọc được.
+- Cần quyền root/admin để tạo TUN. Windows dùng Wintun.
+- Đục NAT: chạy STUN trên cùng socket với WireGuard (custom `conn.Bind` tách gói STUN khỏi gói WireGuard). Thử lần lượt endpoint `LOCAL`, rồi `STUN`; khi handshake thành công thì giữ endpoint đó. Bật keepalive 25 giây.
+
+## 12. Các bước thực hiện
+
+### 12.1 Dựng khung
+
+1. Viết `vpn.sql` và sinh lớp dữ liệu cho mọi bảng (`ezyplatform-gen-layers`).
+2. Sinh pagination cho thiết bị, luật truy cập, enrollment key (`ezyplatform-pagination`) và index appender cho thiết bị (`ezyplatform-keyword-suggest`).
+3. Sinh màn admin (`ezyplatform-gen-admin-screens`), menu, i18n en/vi.
+4. Làm màn settings (mục 5).
+
+### 12.2 Tính năng
+
+5. Xác thực device token cho `/api/v1/vpn/agent/**`; viết `VpnDeviceTokenService`.
+6. `VpnIpAllocator` và `VpnDeviceRegistrationService`, API `register` (cả 2 cách: admin token và enrollment key), duyệt thiết bị trên màn hình.
+7. API `heartbeat`, `peers`, `key`. `VpnPeerService` tính peer theo luật, `version` cho long-poll.
+8. Agent Go phần 1: khung module, `login` (luồng EzyLogin CLI), sinh key, `register`, lưu cấu hình.
+9. Agent Go phần 2: TUN và wireguard-go, `up`/`down`, áp danh sách peer, poll.
+10. Agent Go phần 3: STUN chung socket, báo endpoint, thử endpoint, keepalive.
+11. Agent Go phần 4: `install-service` cho 3 hệ điều hành, lệnh `status`.
+12. Đổi key, thu hồi thiết bị, job đánh dấu offline, gia hạn device token.
+13. Đóng gói `tool.json` và phát hành agent (`release-ezyplatform-tool`), phát hành plugin (`release-ezyplatform-plugin`).
+
+### 12.3 Giai đoạn 2 (chưa làm)
+
+14. `vpn-relay` (Go): TURN hoặc relay riêng; agent tự chuyển sang relay khi không đục được NAT.
+15. Web plugin cho user thường.
+16. App Mac/iOS (Network Extension), DNS nội bộ (tên máy thay cho IP).
+
+## 13. Quyết định thêm
+
+(chưa có)
+
+## 14. Kiểm thử
+
+- T0: build, start admin plugin (`ezyplatform-run-startup`), bảng được tạo đúng, menu hiện.
+- TE: e2e trên Chrome cho các màn thiết bị, luật, enrollment key, settings; kiểm cả `?lang=en` và `?lang=vi`.
+- T1 đăng ký và cấp IP:
+  - 1.1 Đăng ký bằng admin token: thiết bị `PENDING`, có IP.
+  - 1.2 Đăng ký bằng enrollment key: thiết bị `ACTIVE`, có tag.
+  - 1.3 10 thiết bị đăng ký đồng thời: không trùng IP.
+  - 1.4 Enrollment key hết hạn hoặc đã dùng (key dùng một lần): bị từ chối.
+- T2 agent API:
+  - 2.1 Sai token hoặc token bị thu hồi: trả về 401.
+  - 2.2 `peers` chỉ trả về peer mà luật cho phép.
+  - 2.3 Gọi `peers` với `version` cũ: nhận dữ liệu mới ngay.
+- T3 cùng mạng LAN: máy Mac và VM Linux ping và ssh được nhau qua IP `100.64.x.x`.
+- T4 khác NAT: một máy dùng wifi nhà, một máy dùng hotspot 4G. Nối được, hoặc agent báo rõ là cần relay khi gặp NAT đối xứng.
+- T5 thu hồi và tắt thiết bị: peer biến mất trong một chu kỳ poll; máy bị thu hồi gọi API nhận 401.
+- T6 đổi key: kết nối khôi phục sau một chu kỳ poll.
+- T7 service: agent tự chạy lại sau khi khởi động lại máy (Linux, macOS, Windows VM).
+
+## 15. Ghi chú khi làm
+
+### Dựng khung (2026-12-23): xong phần file, chưa build
+
+- Project được copy cấu hình từ `products/database-management`: pom gốc, `checkstyle.xml`, `export*.sh/bat`, `assembly.xml`, `module.properties`, tài nguyên test, `VpnAdminPluginStartupTest`.
+- Đã tạo sẵn `VpnTableNames`, `VpnEntityToModelConverter`, `VpnModelToEntityConverter` (SDK) và `AdminVpnEntityToModelConverter`, `AdminVpnModelToEntityConverter`, `AdminVpnModelToResponseConverter`, `AdminVpnRequestToModelConverter` (admin), còn rỗng, để `ezyplatform-gen-layers` vá vào.
+- `menus.properties` mới có `top.vpn`; i18n mới có key `vpn`.
+- Chưa `git init`.
